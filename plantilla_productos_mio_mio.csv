@@ -1,0 +1,9 @@
+id,nombre,categoria,subcategoria,talla,precio,moneda,stock,fecha_ingreso,url_imagen,activo,destacado,es_novedad,descripcion,color,temporada,fecha_publicacion
+101,Set verano pastel,niñas,outfit,8,180,BOB,10,2026-11-02,https://drive.google.com/uc?export=view&id=ID_DE_LA_IMAGEN,TRUE,TRUE,TRUE,Conjunto fresco para niñas,rosa pastel,verano,2026-11-02
+102,Look urbano casual,niños,street,10,210,BOB,8,2026-11-02,https://drive.google.com/uc?export=view&id=ID_DE_LA_IMAGEN,TRUE,TRUE,TRUE,Prendas cómodas para diario,azul,otoño,2026-11-02
+103,Outfit casual niña,niñas,outfit,6,195,BOB,12,2026-11-02,https://drive.google.com/uc?export=view&id=ID_DE_LA_IMAGEN,TRUE,TRUE,TRUE,Modernidad y alegría para usar todos los días,lavanda,primavera,2026-11-02
+104,Conjunto bebé suave,bebés,body,0-3M,160,BOB,15,2026-11-02,https://drive.google.com/uc?export=view&id=ID_DE_LA_IMAGEN,TRUE,TRUE,TRUE,Acolchado y muy cómodo para el día a día,crema,invierno,2026-11-02
+105,Pijama de estrellas,niños,pijama,8,150,BOB,9,2026-11-02,https://drive.google.com/uc?export=view&id=ID_DE_LA_IMAGEN,TRUE,TRUE,TRUE,Ideal para dormir y jugar,azul,verano,2026-11-02
+106,Vestido princesa,niñas,vestido,12,220,BOB,6,2026-11-02,https://drive.google.com/uc?export=view&id=ID_DE_LA_IMAGEN,TRUE,TRUE,TRUE,Elegancia para ocasiones especiales,rosa pastel,evento,2026-11-02
+107,Chaleco casual,niños,outerwear,14,170,BOB,11,2026-11-02,https://drive.google.com/uc?export=view&id=ID_DE_LA_IMAGEN,TRUE,TRUE,TRUE,Look urbano con estilo funcional,celeste,otoño,2026-11-02
+108,Body bebé básico,bebés,body,3-6M,90,BOB,18,2026-11-02,https://drive.google.com/uc?export=view&id=ID_DE_LA_IMAGEN,TRUE,TRUE,TRUE,Práctico y muy suave para bebés,blanco,siempre,2026-11-02
