@@ -101,12 +101,18 @@ const cartButton = document.getElementById('cartButton');
 const cartDrawerToggle = document.getElementById('cartDrawerToggle');
 const closeCart = document.getElementById('closeCart');
 const checkoutLink = document.getElementById('checkoutLink');
+const buyButton = document.getElementById('buyButton');
 const filterButtons = document.querySelectorAll('.filter-btn');
 const sizeButtons = document.querySelectorAll('.size-btn');
 
 let activeCategory = 'todos';
 let activeSizeFilter = 'todos';
-let cart = JSON.parse(localStorage.getItem(cartKey) || '[]');
+let cart = JSON.parse(localStorage.getItem(cartKey) || '[]').reduce((items, item) => {
+  if (!items.some((cartItem) => cartItem.id === item.id)) {
+    items.push({ ...item, quantity: 1 });
+  }
+  return items;
+}, []);
 let products = [...fallbackProducts];
 
 function normalizeProduct(rawProduct) {
@@ -205,12 +211,14 @@ async function loadProductsFromCsv() {
     if (importedProducts.length) {
       products = importedProducts;
       renderProducts();
+      renderNewProducts();
       updateCartUI();
     }
   } catch (error) {
     console.warn('Usando productos de respaldo:', error.message);
     products = [...fallbackProducts];
     renderProducts();
+    renderNewProducts();
     updateCartUI();
   }
 }
@@ -242,6 +250,8 @@ function saveCart() {
   localStorage.setItem(cartKey, JSON.stringify(cart));
 }
 
+saveCart();
+
 function addToCart(productId) {
   const product = getProductById(productId);
   if (!product) return;
@@ -249,7 +259,7 @@ function addToCart(productId) {
   const existingItem = cart.find((item) => item.id === product.id);
 
   if (existingItem) {
-    existingItem.quantity += 1;
+    existingItem.quantity = 1;
   } else {
     cart.push({ id: product.id, quantity: 1 });
   }
@@ -382,7 +392,6 @@ function renderCart() {
             <div class="qty-controls">
               <button type="button" data-action="decrease" data-product-id="${product.id}" aria-label="Disminuir cantidad">−</button>
               <span>${item.quantity}</span>
-              <button type="button" data-action="increase" data-product-id="${product.id}" aria-label="Aumentar cantidad">＋</button>
             </div>
             <button type="button" class="remove-item" data-product-id="${product.id}">Quitar</button>
           </div>
@@ -409,7 +418,14 @@ function renderCart() {
 
 function updateCartUI() {
   const { totalItems } = getCartSummary();
+  const disabled = totalItems === 0;
   cartCount.textContent = totalItems;
+  [buyButton, checkoutLink].forEach((link) => {
+    link.setAttribute('aria-disabled', String(disabled));
+    link.tabIndex = disabled ? -1 : 0;
+  });
+  buyButton.textContent = disabled ? 'Sin productos' : 'Comprar por WhatsApp';
+  checkoutLink.textContent = disabled ? 'Sin productos' : 'Finalizar pedido';
   renderCart();
 }
 
@@ -437,11 +453,6 @@ function handleCartAction(event) {
 
   if (target.classList.contains('remove-item')) {
     removeFromCart(productId);
-    return;
-  }
-
-  if (action === 'increase') {
-    addToCart(productId);
     return;
   }
 
@@ -481,6 +492,13 @@ function setupCartEvents() {
   cartButton.addEventListener('click', openCart);
   cartDrawerToggle.addEventListener('click', openCart);
   closeCart.addEventListener('click', closeCartDrawer);
+  [buyButton, checkoutLink].forEach((link) => {
+    link.addEventListener('click', (event) => {
+      if (link.getAttribute('aria-disabled') === 'true') {
+        event.preventDefault();
+      }
+    });
+  });
   document.addEventListener('click', (event) => {
     const clickedOutside = cartDrawer && !cartDrawer.contains(event.target) && !cartButton.contains(event.target) && !cartDrawerToggle.contains(event.target);
     if (clickedOutside && cartDrawer.classList.contains('cart-open')) {

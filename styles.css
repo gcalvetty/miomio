@@ -133,6 +133,20 @@ img {
   box-shadow: 0 15px 35px rgba(255, 111, 157, 0.28);
 }
 
+#buyButton[aria-disabled="true"],
+#checkoutLink[aria-disabled="true"] {
+  background: linear-gradient(135deg, #a8adb4, #858b93);
+  color: #f3f4f6;
+  box-shadow: none;
+  opacity: 0.72;
+  cursor: not-allowed;
+}
+
+#buyButton[aria-disabled="true"]:hover,
+#checkoutLink[aria-disabled="true"]:hover {
+  transform: none;
+}
+
 .btn-secondary {
   background: linear-gradient(135deg, #fff, #fff7f1);
   border: 1px solid rgba(255, 111, 157, 0.14);
