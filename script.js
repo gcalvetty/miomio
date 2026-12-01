@@ -4,136 +4,236 @@ const fallbackProducts = [
     name: 'Set de verano',
     category: 'niñas',
     price: 180,
-    badge: 'Nuevo',
     tagline: 'Conjunto fresco para niñas',
     colors: ['Pastel', 'Rosa', 'Blanco'],
     sizes: ['4', '6', '8', '10'],
-    accent: 'warm'
+    imageUrl: '',
+    stock: null,
+    featured: true,
+    isNew: true
   },
   {
     id: 2,
     name: 'Look urbano',
     category: 'niños',
     price: 210,
-    badge: 'Top',
     tagline: 'Prendas cómodas para diario',
     colors: ['Azul', 'Verde', 'Negro'],
     sizes: ['6', '8', '10', '12', '14'],
-    accent: 'cool'
+    imageUrl: '',
+    stock: null,
+    featured: true,
+    isNew: false
   },
   {
     id: 3,
     name: 'Outfit casual',
     category: 'niñas',
     price: 195,
-    badge: 'Popular',
     tagline: 'Modernidad y alegría',
     colors: ['Lavanda', 'Crema', 'Coral'],
     sizes: ['5', '7', '9', '11', '13'],
-    accent: 'warm'
+    imageUrl: '',
+    stock: null,
+    featured: true,
+    isNew: false
   },
   {
     id: 4,
     name: 'Conjunto bebé',
     category: 'bebés',
     price: 160,
-    badge: 'Suave',
     tagline: 'Acolchado y muy cómodo',
     colors: ['Bebé', 'Crema', 'Blanco'],
     sizes: ['0-3M', '3-6M', '6-9M', '9-12M'],
-    accent: 'soft'
+    imageUrl: '',
+    stock: null,
+    featured: true,
+    isNew: false
   },
   {
     id: 5,
     name: 'Pijama de estrellas',
     category: 'niños',
     price: 150,
-    badge: 'Fresh',
     tagline: 'Ideal para dormir y jugar',
     colors: ['Estrella', 'Azul', 'Gris'],
     sizes: ['4', '6', '8', '10', '12'],
-    accent: 'cool'
+    imageUrl: '',
+    stock: null,
+    featured: true,
+    isNew: false
   },
   {
     id: 6,
     name: 'Vestido princesa',
     category: 'niñas',
     price: 220,
-    badge: 'Especial',
     tagline: 'Elegancia para ocasiones',
     colors: ['Rosa', 'Blanco', 'Morado'],
     sizes: ['6', '8', '10', '12', '14'],
-    accent: 'warm'
+    imageUrl: '',
+    stock: null,
+    featured: true,
+    isNew: false
   },
   {
     id: 7,
     name: 'Chaleco casual',
     category: 'niños',
     price: 170,
-    badge: 'Nuevo',
     tagline: 'Look urbano y funcional',
     colors: ['Naranja', 'Negro', 'Celeste'],
     sizes: ['6', '8', '10', '12', '14'],
-    accent: 'cool'
+    imageUrl: '',
+    stock: null,
+    featured: true,
+    isNew: true
   },
   {
     id: 8,
     name: 'Body bebé',
     category: 'bebés',
     price: 90,
-    badge: 'Básico',
     tagline: 'Práctico y súper suave',
     colors: ['Blanco', 'Beige', 'Lavanda'],
     sizes: ['0-3M', '3-6M', '6-9M', '9-12M'],
-    accent: 'soft'
+    imageUrl: '',
+    stock: null,
+    featured: true,
+    isNew: false
   }
 ];
 
 const PRODUCTS_CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vR7eHiqTumMfc5VfbqqOiJX4eBFmoybFjOeMIEzHWyAWsaIAQ9zIC4O7GkLvZwisxtghAJ1V4fz0tph/pub?gid=732232771&single=true&output=csv';
+const WHATSAPP_NUMBER = '59162655363';
 const cartKey = 'miomio-cart';
+const categories = ['niñas', 'niños', 'bebés'];
 const productGrid = document.getElementById('productGrid');
 const newProductsGrid = document.getElementById('newProductsGrid');
+const featuredProductsGrid = document.getElementById('featuredProductsGrid');
+const catalogCount = document.getElementById('catalogCount');
 const cartCount = document.getElementById('cartCount');
 const cartItems = document.getElementById('cartItems');
 const cartTotal = document.getElementById('cartTotal');
 const cartDrawer = document.getElementById('cartDrawer');
+const cartBackdrop = document.getElementById('cartBackdrop');
 const cartButton = document.getElementById('cartButton');
-const cartDrawerToggle = document.getElementById('cartDrawerToggle');
-const closeCart = document.getElementById('closeCart');
+const closeCartButton = document.getElementById('closeCart');
 const checkoutLink = document.getElementById('checkoutLink');
 const buyButton = document.getElementById('buyButton');
+const liveMessage = document.getElementById('liveMessage');
+const menuToggle = document.getElementById('menuToggle');
+const mainNav = document.getElementById('mainNav');
 const filterButtons = document.querySelectorAll('.filter-btn');
 const sizeButtons = document.querySelectorAll('.size-btn');
 
 let activeCategory = 'todos';
 let activeSizeFilter = 'todos';
-let cart = JSON.parse(localStorage.getItem(cartKey) || '[]').reduce((items, item) => {
-  if (!items.some((cartItem) => cartItem.id === item.id)) {
-    items.push({ ...item, quantity: 1 });
-  }
-  return items;
-}, []);
 let products = [...fallbackProducts];
+let cart = loadCart();
+let messageTimer;
+let returnFocusTo;
+
+function announce(message) {
+  liveMessage.textContent = message;
+  liveMessage.classList.add('is-visible');
+  window.clearTimeout(messageTimer);
+  messageTimer = window.setTimeout(() => {
+    liveMessage.classList.remove('is-visible');
+  }, 2800);
+}
+
+function loadCart() {
+  try {
+    const storedCart = JSON.parse(localStorage.getItem(cartKey) || '[]');
+    if (!Array.isArray(storedCart)) {
+      throw new TypeError('El carrito guardado no tiene un formato válido.');
+    }
+
+    return storedCart.reduce((items, item) => {
+      const id = Number(item.id);
+      if (Number.isInteger(id) && id > 0 && !items.some((cartItem) => cartItem.id === id)) {
+        items.push({ id, quantity: 1 });
+      }
+      return items;
+    }, []);
+  } catch (error) {
+    console.warn('No se pudo leer el carrito guardado:', error.message);
+    return [];
+  }
+}
+
+function saveCart() {
+  try {
+    localStorage.setItem(cartKey, JSON.stringify(cart));
+  } catch (error) {
+    announce('No se pudo guardar el carrito en este navegador.');
+    console.error('No se pudo guardar el carrito:', error);
+  }
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (character) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[character]);
+}
+
+function parseBoolean(value) {
+  return ['true', '1', 'yes', 'sí', 'si'].includes(String(value || '').trim().toLowerCase());
+}
+
+function safeImageUrl(value) {
+  const rawUrl = String(value || '').trim();
+  if (!rawUrl || /ID_DE_LA_IMAGEN/i.test(rawUrl)) return '';
+
+  try {
+    const url = new URL(rawUrl);
+    return url.protocol === 'https:' ? url.href : '';
+  } catch {
+    return '';
+  }
+}
 
 function normalizeProduct(rawProduct) {
-  const normalized = {
-    id: Number(rawProduct.id || rawProduct.ID || 0),
-    name: rawProduct.nombre || rawProduct.name || 'Producto',
-    category: String(rawProduct.categoria || rawProduct.category || 'niñas').trim().toLowerCase(),
-    price: Number(rawProduct.precio || rawProduct.price || 0),
-    badge: rawProduct.destacado === 'TRUE' || rawProduct.destacado === true ? 'Nuevo' : 'Popular',
-    tagline: rawProduct.descripcion || rawProduct.tagline || 'Producto de la colección',
-    colors: [rawProduct.color || 'Estilo'].map((value) => value.trim()).filter(Boolean),
-    sizes: String(rawProduct.talla || rawProduct.size || 'General').split(',').map((size) => size.trim()).filter(Boolean),
-    accent: String(rawProduct.categoria || '').trim().toLowerCase() === 'niños' ? 'cool' : String(rawProduct.categoria || '').trim().toLowerCase() === 'bebés' ? 'soft' : 'warm',
-    imageUrl: rawProduct.url_imagen || rawProduct.urlImagen || rawProduct['url_imagen'] || ''
-  };
+  const id = Number(rawProduct.id || rawProduct.ID);
+  const name = String(rawProduct.nombre || rawProduct.name || '').trim();
+  const category = String(rawProduct.categoria || rawProduct.category || '').trim().toLowerCase().normalize('NFC');
+  const price = Number(rawProduct.precio || rawProduct.price);
+  const stockValue = String(rawProduct.stock ?? '').trim();
+  const stock = stockValue && Number.isFinite(Number(stockValue)) && Number(stockValue) >= 0
+    ? Number(stockValue)
+    : null;
+  const sizes = String(rawProduct.talla || rawProduct.size || '')
+    .split(/[;,]/)
+    .map((size) => size.trim())
+    .filter(Boolean);
+  const colors = String(rawProduct.color || '')
+    .split(/[;,]/)
+    .map((color) => color.trim())
+    .filter(Boolean);
 
-  if (!normalized.sizes.length) {
-    normalized.sizes = ['General'];
+  if (!Number.isInteger(id) || id <= 0 || !name || !categories.includes(category) || !Number.isFinite(price) || price < 0) {
+    return null;
   }
 
-  return normalized;
+  return {
+    id,
+    name,
+    category,
+    price,
+    description: String(rawProduct.descripcion || rawProduct.tagline || '').trim(),
+    colors,
+    sizes: sizes.length ? sizes : ['General'],
+    imageUrl: safeImageUrl(rawProduct.url_imagen || rawProduct.urlImagen),
+    stock,
+    featured: parseBoolean(rawProduct.destacado),
+    isNew: parseBoolean(rawProduct.es_novedad)
+  };
 }
 
 function parseCsv(csvString) {
@@ -142,131 +242,128 @@ function parseCsv(csvString) {
   let currentRow = [];
   let insideQuotes = false;
 
-  for (let i = 0; i < csvString.length; i += 1) {
-    const char = csvString[i];
-    const nextChar = csvString[i + 1];
+  for (let index = 0; index < csvString.length; index += 1) {
+    const character = csvString[index];
+    const nextCharacter = csvString[index + 1];
 
-    if (char === '"') {
-      if (insideQuotes && nextChar === '"') {
+    if (character === '"') {
+      if (insideQuotes && nextCharacter === '"') {
         current += '"';
-        i += 1;
+        index += 1;
       } else {
         insideQuotes = !insideQuotes;
       }
-    } else if (char === ',' && !insideQuotes) {
+    } else if (character === ',' && !insideQuotes) {
       currentRow.push(current);
       current = '';
-    } else if ((char === '\n' || char === '\r') && !insideQuotes) {
-      if (char === '\r' && nextChar === '\n') {
-        i += 1;
-      }
+    } else if ((character === '\n' || character === '\r') && !insideQuotes) {
+      if (character === '\r' && nextCharacter === '\n') index += 1;
       currentRow.push(current);
-      if (currentRow.some((cell) => cell !== '')) {
-        rows.push(currentRow);
-      }
+      if (currentRow.some((cell) => cell.trim() !== '')) rows.push(currentRow);
       currentRow = [];
       current = '';
     } else {
-      current += char;
+      current += character;
     }
   }
 
   if (current || currentRow.length) {
     currentRow.push(current);
-    if (currentRow.some((cell) => cell !== '')) {
-      rows.push(currentRow);
-    }
+    if (currentRow.some((cell) => cell.trim() !== '')) rows.push(currentRow);
   }
 
   if (!rows.length) return [];
-
   const [headers, ...values] = rows;
-  return values
-    .filter((row) => row.some((cell) => cell.trim() !== ''))
-    .map((row) => {
-      const item = {};
-      headers.forEach((header, index) => {
-        item[header.trim()] = row[index] ? row[index].trim() : '';
-      });
-      return item;
+  const normalizedHeaders = headers.map((header, index) => (
+    index === 0 ? header.trim().replace(/^\uFEFF/, '') : header.trim()
+  ));
+
+  return values.map((row) => {
+    const item = {};
+    normalizedHeaders.forEach((header, index) => {
+      item[header] = row[index] ? row[index].trim() : '';
     });
+    return item;
+  });
 }
 
 async function loadProductsFromCsv() {
   try {
     const requestUrl = new URL(PRODUCTS_CSV_URL);
     requestUrl.searchParams.set('cacheBust', String(Date.now()));
-
     const response = await fetch(requestUrl.toString(), { cache: 'no-store' });
-    if (!response.ok) {
-      throw new Error('No se pudo cargar la hoja de productos');
+    if (!response.ok) throw new Error(`Google Sheets respondió con estado ${response.status}.`);
+
+    const rows = parseCsv(await response.text());
+    const importedProducts = rows
+      .filter((row) => parseBoolean(row.activo))
+      .map(normalizeProduct)
+      .filter(Boolean);
+    const uniqueProducts = importedProducts.filter((product, index, list) => (
+      list.findIndex((candidate) => candidate.id === product.id) === index
+    ));
+
+    if (!uniqueProducts.length) {
+      throw new Error('La hoja no contiene productos activos válidos.');
     }
 
-    const csvText = await response.text();
-    const parsedRows = parseCsv(csvText);
-    const importedProducts = parsedRows
-      .filter((item) => String(item.activo || '').toUpperCase() === 'TRUE')
-      .map((item) => normalizeProduct(item));
-
-    if (importedProducts.length) {
-      products = importedProducts;
-      renderProducts();
-      renderNewProducts();
-      updateCartUI();
-    }
-  } catch (error) {
-    console.warn('Usando productos de respaldo:', error.message);
-    products = [...fallbackProducts];
-    renderProducts();
-    renderNewProducts();
+    products = uniqueProducts;
+    renderAllProducts();
     updateCartUI();
+  } catch (error) {
+    console.warn('No se pudo actualizar el catálogo desde Google Sheets:', error.message);
+    renderAllProducts();
+    catalogCount.textContent = 'Mostrando el catálogo disponible en esta página.';
   }
 }
 
 function formatPrice(value) {
-  return `Bs. ${value}`;
+  const formatted = new Intl.NumberFormat('es-BO', {
+    maximumFractionDigits: 2
+  }).format(value);
+  return `Bs. ${formatted}`;
 }
 
 function matchesSizeFilter(product) {
   if (activeSizeFilter === 'todos') return true;
 
   const sizeRangeMap = {
-    '2-6': ['2', '4', '5', '6'],
+    '2-6': ['2', '3', '4', '5', '6'],
     '8-12': ['7', '8', '9', '10', '11', '12'],
     '14-16': ['13', '14', '15', '16']
   };
-
   const allowedSizes = sizeRangeMap[activeSizeFilter] || [];
-  const productSizes = product.sizes.map((size) => String(size));
-
-  return productSizes.some((size) => allowedSizes.includes(size));
+  return product.sizes.some((size) => allowedSizes.includes(String(size).trim()));
 }
 
 function getProductById(productId) {
   return products.find((product) => product.id === Number(productId));
 }
 
-function saveCart() {
-  localStorage.setItem(cartKey, JSON.stringify(cart));
+function getCartItem(productId) {
+  return cart.find((item) => item.id === Number(productId));
 }
-
-saveCart();
 
 function addToCart(productId) {
   const product = getProductById(productId);
-  if (!product) return;
-
-  const existingItem = cart.find((item) => item.id === product.id);
-
-  if (existingItem) {
-    existingItem.quantity = 1;
-  } else {
-    cart.push({ id: product.id, quantity: 1 });
+  if (!product) {
+    announce('No encontramos este producto en el catálogo actualizado.');
+    return;
+  }
+  if (product.stock === 0) {
+    announce('Este producto no está disponible actualmente.');
+    return;
+  }
+  if (getCartItem(product.id)) {
+    announce('Este producto ya está en tu carrito.');
+    return;
   }
 
+  cart.push({ id: product.id, quantity: 1 });
   saveCart();
   updateCartUI();
   openCart();
+  announce(`${product.name} se agregó al carrito.`);
 }
 
 function removeFromCart(productId) {
@@ -276,245 +373,322 @@ function removeFromCart(productId) {
 }
 
 function decreaseQuantity(productId) {
-  const item = cart.find((item) => item.id === Number(productId));
-  if (!item) return;
-
-  if (item.quantity <= 1) {
-    removeFromCart(productId);
-    return;
-  }
-
-  item.quantity -= 1;
-  saveCart();
-  updateCartUI();
+  if (getCartItem(productId)) removeFromCart(productId);
 }
 
 function getCartSummary() {
-  let totalItems = 0;
-  let totalPrice = 0;
-
-  cart.forEach((item) => {
+  return cart.reduce((summary, item) => {
     const product = getProductById(item.id);
-    if (!product) return;
-    totalItems += item.quantity;
-    totalPrice += product.price * item.quantity;
-  });
-
-  return { totalItems, totalPrice };
+    if (!product) return summary;
+    summary.totalItems += 1;
+    summary.totalPrice += product.price;
+    return summary;
+  }, { totalItems: 0, totalPrice: 0 });
 }
 
-function renderProductCard(product, isCompact = false) {
-  const sizePreview = product.sizes.slice(0, 4).join(' • ');
-  const visualClass = product.accent === 'warm' ? 'one' : product.accent === 'cool' ? 'two' : 'three';
-  const imageUrl = product.imageUrl || '';
-  const productBadge = product.badge || 'Popular';
-  const cardClass = isCompact ? 'product-card compact-card' : 'product-card';
+function renderProductCard(product) {
+  const inCart = Boolean(getCartItem(product.id));
+  const soldOut = product.stock === 0;
+  const badge = product.isNew ? 'Novedad' : product.featured ? 'Destacado' : '';
+  const image = product.imageUrl
+    ? `<img class="product-photo" src="${escapeHtml(product.imageUrl)}" alt="${escapeHtml(product.name)}" loading="lazy" decoding="async" />`
+    : '';
+  const category = escapeHtml(product.category);
+  const sizeList = escapeHtml(product.sizes.join(' · '));
+  const description = escapeHtml(product.description);
+  const buttonLabel = soldOut ? 'Agotado' : inCart ? 'En el carrito' : 'Agregar';
+  const availability = soldOut
+    ? '<span class="product-stock out-of-stock">Agotado</span>'
+    : product.stock === null
+      ? ''
+      : '<span class="product-stock">Disponible</span>';
 
   return `
-    <article class="${cardClass}">
-      <div class="product-visual visual-${visualClass}" style="${imageUrl ? `background-image: url('${imageUrl}'); background-size: cover; background-position: center;` : ''}">
-        <span>${productBadge}</span>
+    <article class="product-card">
+      <div class="product-media" data-category="${category}">
+        ${image}
+        <span class="product-media-placeholder" ${image ? 'hidden' : ''}>Fotografía no disponible</span>
+        ${badge ? `<span class="product-badge">${badge}</span>` : ''}
       </div>
       <div class="product-meta">
-        <div class="product-header-row">
-          <h3>${product.name}</h3>
-          <button class="wishlist-button" type="button" aria-label="Guardar ${product.name} en favoritos">♡</button>
-        </div>
-        <p>${product.tagline}</p>
-        <div class="attribute-row">
-          <span>${product.colors.join(' • ')}</span>
-        </div>
-        <div class="attribute-row small-row">
-          <span>Tallas: ${sizePreview}</span>
+        <p class="product-category">${category}</p>
+        <h3 class="product-name">${escapeHtml(product.name)}</h3>
+        ${description ? `<p class="product-description">${description}</p>` : ''}
+        <div class="product-details">
+          <span class="product-sizes">Tallas: ${sizeList}</span>
+          ${availability}
         </div>
         <div class="product-row">
-          <strong>${formatPrice(product.price)}</strong>
-          <button type="button" class="add-cart-button" data-product-id="${product.id}">Agregar</button>
+          <strong class="product-price">${formatPrice(product.price)}</strong>
+          <button
+            type="button"
+            class="add-cart-button"
+            data-product-id="${product.id}"
+            aria-label="${buttonLabel}: ${escapeHtml(product.name)}"
+            ${inCart || soldOut ? 'disabled' : ''}
+          >${buttonLabel}</button>
         </div>
       </div>
     </article>
   `;
 }
 
-function renderProducts() {
-  const visibleProducts = products.filter((product) => {
-    const matchesCategory = activeCategory === 'todos' || product.category === activeCategory;
-    const matchesSize = matchesSizeFilter(product);
-    return matchesCategory && matchesSize;
-  });
-
-  if (!visibleProducts.length) {
-    productGrid.innerHTML = '<div class="empty-state">No hay productos en esta talla o categoría.</div>';
+function renderGrid(grid, productList, emptyMessage) {
+  if (!productList.length) {
+    grid.innerHTML = `<p class="grid-message">${escapeHtml(emptyMessage)}</p>`;
     return;
   }
+  grid.innerHTML = productList.map(renderProductCard).join('');
+}
 
-  productGrid.innerHTML = visibleProducts.map((product) => renderProductCard(product)).join('');
+function renderProducts() {
+  const visibleProducts = products.filter((product) => (
+    (activeCategory === 'todos' || product.category === activeCategory)
+    && matchesSizeFilter(product)
+  ));
+  renderGrid(productGrid, visibleProducts, 'No hay productos para esta selección.');
+  catalogCount.textContent = `${visibleProducts.length} ${visibleProducts.length === 1 ? 'prenda' : 'prendas'}`;
 }
 
 function renderNewProducts() {
-  const newProducts = products.filter((product) => {
-    const isNew = String(product.badge || '').toLowerCase() === 'nuevo' || product.tagline.toLowerCase().includes('nueva') || product.tagline.toLowerCase().includes('nuevo');
-    return isNew;
-  }).slice(0, 3);
+  const newProducts = products.filter((product) => product.isNew).slice(0, 3);
+  renderGrid(newProductsGrid, newProducts, 'Pronto compartiremos nuevas prendas.');
+}
 
-  if (!newProducts.length) {
-    if (newProductsGrid) {
-      newProductsGrid.innerHTML = '<div class="empty-state">Todavía no hay novedades para esta semana.</div>';
-    }
-    return;
-  }
+function renderFeaturedProducts() {
+  const featuredProducts = products.filter((product) => product.featured).slice(0, 3);
+  renderGrid(featuredProductsGrid, featuredProducts, 'No hay prendas destacadas disponibles por el momento.');
+}
 
-  if (newProductsGrid) {
-    newProductsGrid.innerHTML = newProducts.map((product) => renderProductCard(product, true)).join('');
-  }
+function renderAllProducts() {
+  renderProducts();
+  renderNewProducts();
+  renderFeaturedProducts();
 }
 
 function renderCart() {
   if (!cart.length) {
     cartItems.innerHTML = '<p class="cart-empty">Tu carrito está vacío.</p>';
-    cartTotal.textContent = 'Bs. 0';
-    checkoutLink.href = 'https://wa.me/59162655363?text=Hola%20quiero%20hacer%20mi%20pedido%20de%20M%C3%ADo%20M%C3%ADo%20Kids%20Clothes.';
+    cartTotal.textContent = formatPrice(0);
+    checkoutLink.href = `https://wa.me/${WHATSAPP_NUMBER}?text=Hola%20quiero%20hacer%20mi%20pedido%20de%20M%C3%ADo%20M%C3%ADo%20Kids%20Clothes.`;
     return;
   }
 
-  const cartMarkup = cart
-    .map((item) => {
-      const product = getProductById(item.id);
-      if (!product) return '';
+  cartItems.innerHTML = cart.map((item) => {
+    const product = getProductById(item.id);
+    if (!product) return '';
 
-      return `
-        <div class="cart-item">
-          <div>
-            <h4>${product.name}</h4>
-            <p>${formatPrice(product.price)} c/u</p>
-          </div>
-          <div class="cart-controls">
-            <div class="qty-controls">
-              <button type="button" data-action="decrease" data-product-id="${product.id}" aria-label="Disminuir cantidad">−</button>
-              <span>${item.quantity}</span>
-            </div>
-            <button type="button" class="remove-item" data-product-id="${product.id}">Quitar</button>
-          </div>
+    return `
+      <article class="cart-item">
+        <div>
+          <h3>${escapeHtml(product.name)}</h3>
+          <p>${formatPrice(product.price)} · 1 unidad</p>
         </div>
-      `;
-    })
-    .join('');
-
-  cartItems.innerHTML = cartMarkup;
+        <div class="cart-controls">
+          <span>${formatPrice(product.price)}</span>
+          <button
+            type="button"
+            class="remove-item"
+            data-product-id="${product.id}"
+            aria-label="Quitar ${escapeHtml(product.name)} del carrito"
+          >Quitar</button>
+        </div>
+      </article>
+    `;
+  }).join('');
 
   const { totalPrice } = getCartSummary();
   cartTotal.textContent = formatPrice(totalPrice);
 
-  const orderText = cart
+  const orderLines = cart
     .map((item) => {
       const product = getProductById(item.id);
-      if (!product) return '';
-      return `• ${product.name} x${item.quantity}`;
+      return product ? `• ${product.name} x1 — ${formatPrice(product.price)}` : '';
     })
-    .join(' %0A ');
+    .filter(Boolean);
+  const orderMessage = [
+    'Hola, quiero confirmar mi pedido:',
+    ...orderLines,
+    '',
+    `Total estimado: ${formatPrice(totalPrice)}`
+  ].join('\n');
+  checkoutLink.href = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(orderMessage)}`;
+}
 
-  checkoutLink.href = `https://wa.me/59162655363?text=${encodeURIComponent(`Hola, quiero confirmar mi pedido:%0A${orderText}%0A%0ATotal estimado: ${formatPrice(totalPrice)}`)}`;
+function updateProductButtons() {
+  document.querySelectorAll('.add-cart-button[data-product-id]').forEach((button) => {
+    const product = getProductById(button.dataset.productId);
+    if (!product) return;
+
+    const inCart = Boolean(getCartItem(product.id));
+    const soldOut = product.stock === 0;
+    button.disabled = inCart || soldOut;
+    button.textContent = soldOut ? 'Agotado' : inCart ? 'En el carrito' : 'Agregar';
+    button.setAttribute('aria-label', `${button.textContent}: ${product.name}`);
+  });
 }
 
 function updateCartUI() {
   const { totalItems } = getCartSummary();
   const disabled = totalItems === 0;
-  cartCount.textContent = totalItems;
+  cartCount.textContent = String(totalItems);
+  cartButton.setAttribute('aria-label', `Abrir carrito (${totalItems} ${totalItems === 1 ? 'producto' : 'productos'})`);
+
   [buyButton, checkoutLink].forEach((link) => {
     link.setAttribute('aria-disabled', String(disabled));
     link.tabIndex = disabled ? -1 : 0;
   });
   buyButton.textContent = disabled ? 'Sin productos' : 'Comprar por WhatsApp';
   checkoutLink.textContent = disabled ? 'Sin productos' : 'Finalizar pedido';
+  updateProductButtons();
   renderCart();
+  buyButton.href = checkoutLink.href;
 }
 
 function openCart() {
+  if (cartDrawer.classList.contains('cart-open')) return;
+  const activeElement = document.activeElement;
+  returnFocusTo = activeElement instanceof HTMLElement
+    && activeElement !== document.body
+    && !activeElement.matches(':disabled')
+    ? activeElement
+    : cartButton;
+  cartBackdrop.hidden = false;
+  requestAnimationFrame(() => cartBackdrop.classList.add('is-visible'));
   cartDrawer.classList.add('cart-open');
   cartDrawer.setAttribute('aria-hidden', 'false');
+  cartButton.setAttribute('aria-expanded', 'true');
+  document.body.classList.add('cart-open');
+  closeCartButton.focus();
 }
 
-function closeCartDrawer() {
+function closeCart() {
+  if (!cartDrawer.classList.contains('cart-open')) return;
   cartDrawer.classList.remove('cart-open');
   cartDrawer.setAttribute('aria-hidden', 'true');
+  cartButton.setAttribute('aria-expanded', 'false');
+  cartBackdrop.classList.remove('is-visible');
+  document.body.classList.remove('cart-open');
+  window.setTimeout(() => {
+    cartBackdrop.hidden = true;
+  }, 210);
+  if (returnFocusTo instanceof HTMLElement) returnFocusTo.focus();
 }
 
 function handleCartAction(event) {
+  if (!(event.target instanceof Element)) return;
   const target = event.target.closest('[data-product-id]');
   if (!target) return;
 
   const productId = Number(target.dataset.productId);
-  const action = target.dataset.action;
-
   if (target.classList.contains('add-cart-button')) {
     addToCart(productId);
-    return;
-  }
-
-  if (target.classList.contains('remove-item')) {
+  } else if (target.classList.contains('remove-item')) {
     removeFromCart(productId);
-    return;
-  }
-
-  if (action === 'decrease') {
+  } else if (target.dataset.action === 'decrease') {
     decreaseQuantity(productId);
   }
 }
 
+function setActiveCategory(category) {
+  activeCategory = category;
+  filterButtons.forEach((button) => {
+    const active = button.dataset.category === category;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
+  renderProducts();
+}
+
 function setupFilters() {
   filterButtons.forEach((button) => {
-    button.addEventListener('click', () => {
-      filterButtons.forEach((item) => item.classList.remove('active'));
-      button.classList.add('active');
-      activeCategory = button.dataset.category;
-      renderProducts();
-    });
+    button.addEventListener('click', () => setActiveCategory(button.dataset.category));
   });
 
   sizeButtons.forEach((button) => {
     button.addEventListener('click', () => {
-      sizeButtons.forEach((item) => item.classList.remove('active'));
-      button.classList.add('active');
       activeSizeFilter = button.dataset.size;
+      sizeButtons.forEach((item) => {
+        const active = item === button;
+        item.classList.toggle('active', active);
+        item.setAttribute('aria-pressed', String(active));
+      });
       renderProducts();
     });
   });
-}
 
-function setupYear() {
-  const year = document.getElementById('year');
-  if (year) {
-    year.textContent = new Date().getFullYear();
-  }
-}
-
-function setupCartEvents() {
-  cartButton.addEventListener('click', openCart);
-  cartDrawerToggle.addEventListener('click', openCart);
-  closeCart.addEventListener('click', closeCartDrawer);
-  [buyButton, checkoutLink].forEach((link) => {
-    link.addEventListener('click', (event) => {
-      if (link.getAttribute('aria-disabled') === 'true') {
-        event.preventDefault();
-      }
+  document.querySelectorAll('[data-collection-category]').forEach((link) => {
+    link.addEventListener('click', () => {
+      setActiveCategory(link.dataset.collectionCategory);
     });
   });
-  document.addEventListener('click', (event) => {
-    const clickedOutside = cartDrawer && !cartDrawer.contains(event.target) && !cartButton.contains(event.target) && !cartDrawerToggle.contains(event.target);
-    if (clickedOutside && cartDrawer.classList.contains('cart-open')) {
-      closeCartDrawer();
+}
+
+function setMobileMenuOpen(open) {
+  menuToggle.setAttribute('aria-expanded', String(open));
+  menuToggle.setAttribute('aria-label', open ? 'Cerrar menú' : 'Abrir menú');
+  mainNav.classList.toggle('is-open', open);
+}
+
+function setupEvents() {
+  cartButton.addEventListener('click', openCart);
+  closeCartButton.addEventListener('click', closeCart);
+  cartBackdrop.addEventListener('click', closeCart);
+  document.addEventListener('click', handleCartAction);
+
+  [buyButton, checkoutLink].forEach((link) => {
+    link.addEventListener('click', (event) => {
+      if (link.getAttribute('aria-disabled') === 'true') event.preventDefault();
+    });
+  });
+
+  menuToggle.addEventListener('click', () => {
+    setMobileMenuOpen(menuToggle.getAttribute('aria-expanded') !== 'true');
+  });
+  mainNav.querySelectorAll('a').forEach((link) => {
+    link.addEventListener('click', () => setMobileMenuOpen(false));
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      closeCart();
+      setMobileMenuOpen(false);
+    }
+    if (event.key === 'Tab' && cartDrawer.classList.contains('cart-open')) {
+      const focusable = [...cartDrawer.querySelectorAll('a[href]:not([aria-disabled="true"]), button:not(:disabled)')];
+      if (!focusable.length) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     }
   });
 
-  document.addEventListener('click', handleCartAction);
+  document.addEventListener('error', (event) => {
+    const image = event.target;
+    if (image instanceof HTMLImageElement && image.classList.contains('product-photo')) {
+      image.hidden = true;
+      const placeholder = image.parentElement.querySelector('.product-media-placeholder');
+      if (placeholder) placeholder.hidden = false;
+    }
+  }, true);
+}
+
+function setupYear() {
+  document.getElementById('year').textContent = String(new Date().getFullYear());
 }
 
 document.addEventListener('DOMContentLoaded', () => {
   setupYear();
   setupFilters();
-  setupCartEvents();
-  renderProducts();
-  renderNewProducts();
+  setupEvents();
+  renderAllProducts();
   updateCartUI();
+  saveCart();
   loadProductsFromCsv();
 });

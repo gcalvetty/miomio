@@ -3,315 +3,375 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Mío Mío - Kids' Clothes | Moda infantil moderna</title>
+    <meta name="theme-color" content="#f8f6f1" />
     <meta
       name="description"
-      content="Mío Mío - Kids' Clothes ofrece moda infantil moderna para niñas y niños desde talla 2 hasta 16 años con estilo, comodidad y atención cercana."
+      content="Descubre la colección infantil de Mío Mío. Encuentra prendas para niñas, niños y bebés y haz tu pedido por WhatsApp."
     />
+    <title>Mío Mío — Moda infantil</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@500;600;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="styles.css" />
+    <script src="script.js" defer></script>
   </head>
   <body>
     <header class="site-header">
-      <div class="container nav">
-        <a href="#inicio" class="brand" aria-label="Mío Mío - Kids' Clothes inicio">
+      <div class="container header-shell">
+        <a href="#inicio" class="brand" aria-label="Mío Mío, inicio">
           <img
             class="brand-logo"
             src="assets/logo-mio-mio.png"
-            alt="Logo Mío Mío - Kids' Clothes"
-            onerror="this.onerror=null;this.src='data:image/svg+xml;charset=UTF-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 120%22%3E%3Crect width=%22120%22 height=%22120%22 rx=%2228%22 fill=%22%23FF8BA7%22/%3E%3Cpath d=%22M26 90V30h14l18 34 18-34h14v60H82V54L66 84H54L38 54v36H26Z%22 fill=%22white%22/%3E%3C/svg%3E';"
+            alt=""
+            width="64"
+            height="64"
           />
-          <span class="brand-text">Mío Mío - Kids' Clothes</span>
+          <span class="brand-copy">
+            <strong>Mío Mío</strong>
+            <small>Kids' Clothes</small>
+          </span>
         </a>
-        <nav class="nav-links" aria-label="Navegación principal">
-          <a href="#inicio">Inicio</a>
+
+        <button
+          class="menu-toggle"
+          id="menuToggle"
+          type="button"
+          aria-label="Abrir menú"
+          aria-controls="mainNav"
+          aria-expanded="false"
+        >
+          <span></span>
+          <span></span>
+        </button>
+
+        <nav class="main-nav" id="mainNav" aria-label="Navegación principal">
           <a href="#colecciones">Colecciones</a>
+          <a href="#novedades">Novedades</a>
           <a href="#catalogo">Catálogo</a>
-          <a href="#ventajas">Ventajas</a>
-          <a href="#ubicacion">Ubicación</a>
+          <a href="#ubicacion">Visítanos</a>
         </nav>
+
         <div class="header-actions">
-          <button class="cart-button" id="cartButton" type="button" aria-label="Abrir carrito de compras">
-            <span>🛍️</span>
-            <span id="cartCount">0</span>
+          <button
+            class="cart-button"
+            id="cartButton"
+            type="button"
+            aria-label="Abrir carrito (0 productos)"
+            aria-controls="cartDrawer"
+            aria-expanded="false"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M3.5 4h2l2.2 11.1a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 1.9-1.4L21 8H6.1" />
+              <circle cx="10" cy="20" r="1" />
+              <circle cx="18" cy="20" r="1" />
+            </svg>
+            <span>Carrito</span>
+            <span class="cart-count" id="cartCount" aria-live="polite">0</span>
           </button>
-          <a class="btn btn-primary" id="buyButton" href="https://wa.me/59162655363?text=Hola%20M%C3%ADo%20M%C3%ADo%20Kids%20Clothes%2C%20quiero%20consultar%20sus%20colecciones" target="_blank" rel="noreferrer">Comprar por WhatsApp</a>
+          <a
+            class="button button-dark header-buy"
+            id="buyButton"
+            href="https://wa.me/59162655363?text=Hola%20M%C3%ADo%20M%C3%ADo%20Kids%20Clothes%2C%20quiero%20consultar%20sus%20colecciones"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-disabled="true"
+            tabindex="-1"
+          >Sin productos</a>
         </div>
       </div>
     </header>
 
     <main>
-      <section id="inicio" class="hero">
-        <div class="container hero-grid">
+      <section class="hero" id="inicio">
+        <div class="container hero-layout">
           <div class="hero-copy">
-            <p class="eyebrow">Moda infantil fresca y moderna</p>
-            <h1>Ropa para niños y niñas con estilo y comodidad.</h1>
-            <p class="lead">
-              Descubre colecciones para cada etapa, desde bebés hasta adolescentes,
-              con diseño actual, telas suaves y looks que alegran cada día.
+            <p class="eyebrow"><span></span> Mío Mío · Moda infantil</p>
+            <h1>Pequeños momentos,<br /><em>grandes estilos.</em></h1>
+            <p class="hero-description">
+              Prendas para acompañar cada etapa con comodidad, color y personalidad.
+              Descubre la colección Mío Mío.
             </p>
-            <div class="actions">
-              <a class="btn btn-primary" href="#colecciones">Ver colecciones</a>
-              <a class="btn btn-secondary" href="https://wa.me/59162655363?text=Hola%20me%20gustar%C3%ADa%20recibir%20m%C3%A1s%20informaci%C3%B3n" target="_blank" rel="noreferrer">Hablar con ventas</a>
+            <div class="hero-actions">
+              <a class="button button-dark" href="#catalogo">
+                Explorar colección
+                <span aria-hidden="true">↗</span>
+              </a>
+              <a class="text-action" href="https://wa.me/59162655363?text=Hola%20me%20gustar%C3%ADa%20recibir%20m%C3%A1s%20informaci%C3%B3n" target="_blank" rel="noopener noreferrer">
+                Hablar con nosotros
+              </a>
             </div>
-            <ul class="hero-stats" aria-label="Estadísticas del negocio">
-              <li><strong>2-16</strong><span>tallas disponibles</span></li>
-              <li><strong>100%</strong><span>look moderno</span></li>
-              <li><strong>+1k</strong><span>familias felices</span></li>
-            </ul>
+            <p class="hero-note">Moda para niñas, niños y bebés</p>
           </div>
 
-          <div class="hero-visual" aria-label="Vista de prendas infantiles">
-            <div class="showcase-card card-main">
-              <div class="mini-badge">Nuevo</div>
-              <div class="look-figure">
-                <span class="shape shirt"></span>
-                <span class="shape pants"></span>
-              </div>
-              <div class="card-copy">
-                <small>Collection</small>
-                <strong>Spring Kids</strong>
-              </div>
-            </div>
-            <div class="showcase-card card-small top">
-              <span>Niñas</span>
-              <strong>Pastel</strong>
-            </div>
-            <div class="showcase-card card-small bottom">
-              <span>Niños</span>
-              <strong>Urban</strong>
-            </div>
-          </div>
+          <figure class="hero-image">
+            <img
+              src="assets/banner-mio-mio.png"
+              alt="Interior de la tienda Mío Mío con prendas infantiles"
+              width="1600"
+              height="900"
+              fetchpriority="high"
+              decoding="async"
+            />
+            <figcaption>
+              <span class="image-caption-mark" aria-hidden="true">M</span>
+              <span><strong>Una tienda para descubrir</strong><small>Paul Gaugin · Cochabamba</small></span>
+            </figcaption>
+          </figure>
         </div>
+        <div class="hero-rule" aria-hidden="true"></div>
       </section>
 
-      <section class="section banner-section">
+      <section class="section collections-section" id="colecciones">
         <div class="container">
-          <div class="banner-shell">
-            <img src="assets/banner-mio-mio.png" alt="Banner de la tienda Mío Mío - Kids' Clothes" />
-            <div class="banner-overlay">
-              <p class="eyebrow light">Moda infantil</p>
-              <h2>Estilo para cada momento de tus pequeños</h2>
-              <div class="banner-actions">
-                <a class="btn btn-primary" href="#catalogo" rel="noreferrer">Ver colecciones</a>
-                <a class="btn btn-secondary banner-btn" href="https://wa.me/59162655363?text=Hola%20me%20gustar%C3%ADa%20visitar%20la%20tienda%20M%C3%ADo%20M%C3%ADo%20Kids%20Clothes" target="_blank" rel="noreferrer">Visitar tienda</a>
-              </div>
+          <div class="section-heading section-heading-row">
+            <div>
+              <p class="eyebrow">Encuentra su estilo</p>
+              <h2>Colecciones para cada etapa</h2>
             </div>
+            <p class="section-intro">Explora prendas pensadas para sus días de juego, descanso y aventura.</p>
+          </div>
+
+          <div class="collection-grid">
+            <a class="collection-card collection-girls" href="#catalogo" data-collection-category="niñas">
+              <span class="collection-image-slot" role="img" aria-label="Espacio reservado para fotografía real de la colección de niñas">
+                <span class="collection-image-note">Fotografía de colección</span>
+                <span class="collection-image-status">Próximamente</span>
+              </span>
+              <span class="collection-info">
+                <span class="collection-index">01 / COLECCIÓN</span>
+                <span class="collection-title">Niñas</span>
+                <span class="collection-link">Explorar <span aria-hidden="true">↗</span></span>
+              </span>
+            </a>
+            <a class="collection-card collection-boys" href="#catalogo" data-collection-category="niños">
+              <span class="collection-image-slot" role="img" aria-label="Espacio reservado para fotografía real de la colección de niños">
+                <span class="collection-image-note">Fotografía de colección</span>
+                <span class="collection-image-status">Próximamente</span>
+              </span>
+              <span class="collection-info">
+                <span class="collection-index">02 / COLECCIÓN</span>
+                <span class="collection-title">Niños</span>
+                <span class="collection-link">Explorar <span aria-hidden="true">↗</span></span>
+              </span>
+            </a>
+            <a class="collection-card collection-babies" href="#catalogo" data-collection-category="bebés">
+              <span class="collection-image-slot" role="img" aria-label="Espacio reservado para fotografía real de la colección de bebés">
+                <span class="collection-image-note">Fotografía de colección</span>
+                <span class="collection-image-status">Próximamente</span>
+              </span>
+              <span class="collection-info">
+                <span class="collection-index">03 / COLECCIÓN</span>
+                <span class="collection-title">Bebés</span>
+                <span class="collection-link">Explorar <span aria-hidden="true">↗</span></span>
+              </span>
+            </a>
           </div>
         </div>
       </section>
 
-      <section id="colecciones" class="section">
+      <section class="section products-section new-section" id="novedades">
+        <div class="container">
+          <div class="section-heading section-heading-row">
+            <div>
+              <p class="eyebrow">Recién llegados</p>
+              <h2>Novedades de la semana</h2>
+            </div>
+            <a class="text-action" href="#catalogo">Ver todo el catálogo <span aria-hidden="true">↗</span></a>
+          </div>
+          <div id="newProductsGrid" class="product-grid" aria-live="polite">
+            <p class="grid-message">Cargando novedades…</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section featured-section" id="destacados">
+        <div class="container">
+          <div class="section-heading section-heading-row">
+            <div>
+              <p class="eyebrow">Una selección de Mío Mío</p>
+              <h2>Prendas destacadas</h2>
+            </div>
+            <p class="section-intro">Descubre una selección de nuestra colección.</p>
+          </div>
+          <div id="featuredProductsGrid" class="product-grid" aria-live="polite">
+            <p class="grid-message">Cargando selección…</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section catalog-section" id="catalogo">
         <div class="container">
           <div class="section-heading">
-            <p class="eyebrow">Colecciones</p>
-            <h2>Estilos pensados para cada momento del día</h2>
-          </div>
-          <div class="cards-grid">
-            <article class="feature-card category-card">
-              <div class="icon soft-pink">👧</div>
-              <h3>Niñas</h3>
-              <p>Vestidos, sets y looks suaves con colores lindos y detalles modernos.</p>
-            </article>
-            <article class="feature-card category-card">
-              <div class="icon soft-blue">👦</div>
-              <h3>Niños</h3>
-              <p>Prendas cómodas, casuales y funcionales para jugar, estudiar y salir.</p>
-            </article>
-            <article class="feature-card category-card">
-              <div class="icon soft-yellow">🍼</div>
-              <h3>Bebés</h3>
-              <p>Conjuntos acolchados y suaves para los más pequeños del hogar.</p>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <section class="section products-section">
-        <div class="container">
-          <div class="section-heading split-heading">
-            <div>
-              <p class="eyebrow">Novedades de la semana</p>
-              <h2>Esto acaba de llegar para vestir a tu pequeño con estilo</h2>
-            </div>
-            <a href="https://wa.me/59162655363?text=Quiero%20ver%20las%20novedades%20de%20la%20semana" class="text-link" target="_blank" rel="noreferrer">Ver novedades</a>
-          </div>
-
-          <div id="newProductsGrid" class="product-grid" aria-live="polite"></div>
-        </div>
-      </section>
-
-      <section id="catalogo" class="section products-section">
-        <div class="container">
-          <div class="section-heading split-heading">
-            <div>
-              <p class="eyebrow">Lo más vendido</p>
-              <h2>Looks que están conquistando a las familias</h2>
-            </div>
-            <a href="https://wa.me/59162655363?text=Quiero%20ver%20los%20productos%20destacados" class="text-link" target="_blank" rel="noreferrer">Ver catálogo completo</a>
+            <p class="eyebrow">La colección</p>
+            <h2>Encuentra su próxima prenda favorita</h2>
+            <p class="section-intro">Filtra por colección o talla para encontrar lo que buscas.</p>
           </div>
 
           <div class="catalog-toolbar">
-            <div class="filter-group" aria-label="Filtrar productos por categoría">
-              <button class="filter-btn active" type="button" data-category="todos">Todos</button>
-              <button class="filter-btn" type="button" data-category="niñas">Niñas</button>
-              <button class="filter-btn" type="button" data-category="niños">Niños</button>
-              <button class="filter-btn" type="button" data-category="bebés">Bebés</button>
+            <div class="filter-block">
+              <span class="filter-label">Colección</span>
+              <div class="filter-group" aria-label="Filtrar productos por categoría">
+                <button class="filter-btn active" type="button" data-category="todos" aria-pressed="true">Todo</button>
+                <button class="filter-btn" type="button" data-category="niñas" aria-pressed="false">Niñas</button>
+                <button class="filter-btn" type="button" data-category="niños" aria-pressed="false">Niños</button>
+                <button class="filter-btn" type="button" data-category="bebés" aria-pressed="false">Bebés</button>
+              </div>
             </div>
-            <button class="btn btn-secondary cart-toggle-btn" id="cartDrawerToggle" type="button">Ver carrito</button>
+            <div class="filter-block">
+              <span class="filter-label">Talla</span>
+              <div class="filter-group size-filters" aria-label="Filtrar productos por talla">
+                <button class="size-btn active" type="button" data-size="todos" aria-pressed="true">Todas</button>
+                <button class="size-btn" type="button" data-size="2-6" aria-pressed="false">2–6</button>
+                <button class="size-btn" type="button" data-size="8-12" aria-pressed="false">8–12</button>
+                <button class="size-btn" type="button" data-size="14-16" aria-pressed="false">14–16</button>
+              </div>
+            </div>
           </div>
 
-          <div class="filter-group size-filters" aria-label="Filtrar productos por talla">
-            <button class="size-btn active" type="button" data-size="todos">Todas las tallas</button>
-            <button class="size-btn" type="button" data-size="2-6">2 - 6</button>
-            <button class="size-btn" type="button" data-size="8-12">8 - 12</button>
-            <button class="size-btn" type="button" data-size="14-16">14 - 16</button>
+          <p class="catalog-count" id="catalogCount" aria-live="polite"></p>
+          <div id="productGrid" class="product-grid catalog-grid" aria-live="polite">
+            <p class="grid-message">Cargando catálogo…</p>
           </div>
-
-          <div id="productGrid" class="product-grid" aria-live="polite"></div>
         </div>
       </section>
 
-      <section id="ventajas" class="section alt">
-        <div class="container two-col">
-          <div>
-            <p class="eyebrow">¿Por qué elegirnos?</p>
-            <h2>Todo lo que necesitas para vestir con confianza a tu pequeño.</h2>
+      <section class="section benefits-section" id="ventajas">
+        <div class="container benefits-layout">
+          <div class="benefits-heading">
+            <p class="eyebrow">Mío Mío</p>
+            <h2>Elegir algo especial puede ser sencillo.</h2>
+            <p class="section-intro">Encuentra, consulta y coordina tu pedido directamente con nosotros.</p>
           </div>
           <div class="benefits-list">
-            <div>
-              <strong>Diseño actual</strong>
-              <p>Colecciones pensadas para que se sientan cómodos y con estilo.</p>
-            </div>
-            <div>
-              <strong>Fácil de elegir</strong>
-              <p>Filtros por edad y talla para encontrar la prenda ideal sin complicaciones.</p>
-            </div>
-            <div>
-              <strong>Atención cercana</strong>
-              <p>Compra rápida, recomendación personalizada y ayuda directa por WhatsApp.</p>
-            </div>
+            <article>
+              <span class="benefit-number">01</span>
+              <div><h3>Para cada etapa</h3><p>Colecciones para niñas, niños y bebés.</p></div>
+            </article>
+            <article>
+              <span class="benefit-number">02</span>
+              <div><h3>Encuentra tu talla</h3><p>Explora las tallas disponibles en cada prenda.</p></div>
+            </article>
+            <article>
+              <span class="benefit-number">03</span>
+              <div><h3>Atención directa</h3><p>Consulta y envía tu pedido por WhatsApp.</p></div>
+            </article>
           </div>
         </div>
       </section>
 
-      <section class="section process-section">
+      <section class="section process-section" id="como-comprar">
         <div class="container">
           <div class="section-heading">
             <p class="eyebrow">Cómo comprar</p>
-            <h2>Compra sencilla en 3 pasos</h2>
+            <h2>Tu pedido, en tres pasos</h2>
           </div>
           <div class="steps-grid">
-            <div class="step-card">
+            <article class="step-card">
               <span class="step-number">01</span>
               <h3>Explora</h3>
-              <p>Revisa nuestras colecciones por edad, estilo y talla.</p>
-            </div>
-            <div class="step-card">
+              <p>Encuentra prendas en novedades o en el catálogo.</p>
+            </article>
+            <article class="step-card">
               <span class="step-number">02</span>
-              <h3>Consulta</h3>
-              <p>Solicita tu recomendación y opciones por WhatsApp.</p>
-            </div>
-            <div class="step-card">
+              <h3>Elige</h3>
+              <p>Añade al carrito las prendas que te interesan.</p>
+            </article>
+            <article class="step-card">
               <span class="step-number">03</span>
-              <h3>Recibe</h3>
-              <p>Disfruta prendas lindas, cómodas y listas para usar.</p>
-            </div>
+              <h3>Coordina</h3>
+              <p>Envía tu pedido por WhatsApp y conversa con nosotros.</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="section location-section" id="ubicacion">
+        <div class="container location-layout">
+          <div class="location-copy">
+            <p class="eyebrow">Visítanos</p>
+            <h2>Te esperamos en Mío Mío.</h2>
+            <p class="section-intro">Conoce nuestra tienda y descubre la colección en persona.</p>
+            <address class="contact-list">
+              <p><span>Dirección</span><strong>Paul Gaugin entre Antonio Soto Mayor y Genaro Ibañez</strong></p>
+              <p><span>Horario</span><strong>Lun - Dom · 9:00 - 19:00</strong></p>
+              <p><span>WhatsApp</span><strong><a href="https://wa.me/59162655363" target="_blank" rel="noopener noreferrer">+591 62655363</a></strong></p>
+              <p><span>Facebook</span><strong><a href="https://www.facebook.com/miomiokc" target="_blank" rel="noopener noreferrer">Mío Mío - Kids' Clothes</a></strong></p>
+            </address>
+            <a class="button button-dark" href="https://www.google.com/maps/search/?api=1&amp;query=-17.361673,-66.1838101" target="_blank" rel="noopener noreferrer">
+              Abrir en Google Maps <span aria-hidden="true">↗</span>
+            </a>
+          </div>
+          <div class="map-frame-wrap">
+            <iframe
+              class="map-frame"
+              title="Ubicación de Mío Mío - Kids' Clothes en Cochabamba"
+              src="https://www.google.com/maps?q=-17.361673,-66.1838101&amp;z=16&amp;output=embed"
+              loading="lazy"
+              referrerpolicy="no-referrer-when-downgrade"
+              allowfullscreen
+            ></iframe>
           </div>
         </div>
       </section>
     </main>
 
-    <section id="ubicacion" class="section location-section">
-      <div class="container location-grid">
-        <div class="store-photo-panel" aria-label="Foto de la tienda">
-          <img
-            src="https://images.unsplash.com/photo-1516627145497-ae6968895b74?auto=format&fit=crop&w=1200&q=80"
-            alt="Ropa para niños Mío Mío"
-          />
-          <div class="photo-overlay">
-            <span class="eyebrow light">Ropa para niños</span>
-            <h3>Moda infantil fresca, cómoda y con personalidad.</h3>
-          </div>
-        </div>
-
-        <div class="info-panel">
-          <p class="eyebrow">Encuéntranos</p>
-          <h2>Visítanos en nuestra tienda física</h2>
-          <ul class="contact-list">
-            <li><strong>Dirección:</strong> Paul Gaugin entre Antonio Soto Mayor y Genaro Ibañez</li>
-            <li><strong>Horario:</strong> Lun - Dom: 9:00 - 19:00</li>
-            <li><strong>WhatsApp:</strong> <a href="https://wa.me/59162655363" target="_blank" rel="noreferrer">+591 62655363</a></li>
-            <li><strong>Facebook:</strong> <a href="https://www.facebook.com/miomiokc" target="_blank" rel="noreferrer">Mío Mío - Kids' Clothes</a></li>
-          </ul>
-          <div class="location-actions">
-            <a class="btn btn-primary" href="https://wa.me/59162655363?text=Hola%20me%20interesa%20visitar%20la%20tienda%20M%C3%ADo%20M%C3%ADo%20Kids%20Clothes" target="_blank" rel="noreferrer">Confirmar visita</a>
-            <a class="btn btn-secondary" href="https://www.google.com/maps/search/?api=1&query=-17.361673,-66.1838101" target="_blank" rel="noreferrer">Abrir en Maps</a>
-          </div>
-          <div class="map-panel" aria-label="Ubicación de la tienda">
-            <div class="map-surface">
-              <iframe
-                class="map-frame"
-                title="Ubicación de Mío Mío - Kids' Clothes"
-                src="https://www.google.com/maps?q=-17.361673,-66.1838101&z=16&output=embed"
-                loading="lazy"
-                referrerpolicy="no-referrer-when-downgrade"
-                allowfullscreen>
-              </iframe>
-              <div class="map-badge">
-                <span class="map-badge-icon">📍</span>
-                <div>
-                  <strong>Nuestra tienda</strong>
-                  <small>Paul Gaugin entre Antonio Soto Mayor y Genaro Ibañez</small>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <aside class="cart-drawer" id="cartDrawer" aria-hidden="true">
+    <div class="cart-backdrop" id="cartBackdrop" hidden></div>
+    <aside
+      class="cart-drawer"
+      id="cartDrawer"
+      aria-hidden="true"
+      aria-labelledby="cartTitle"
+      aria-modal="true"
+      role="dialog"
+      tabindex="-1"
+    >
       <div class="cart-header">
-        <h3>Mi carrito</h3>
-        <button type="button" class="close-cart" id="closeCart" aria-label="Cerrar carrito">✕</button>
+        <div><p class="eyebrow">Tu selección</p><h2 id="cartTitle">Mi carrito</h2></div>
+        <button type="button" class="close-cart" id="closeCart" aria-label="Cerrar carrito">
+          <span aria-hidden="true">×</span>
+        </button>
       </div>
-      <div id="cartItems" class="cart-items">
+      <div id="cartItems" class="cart-items" aria-live="polite">
         <p class="cart-empty">Tu carrito está vacío.</p>
       </div>
       <div class="cart-summary">
-        <span>Total</span>
+        <span>Total estimado</span>
         <strong id="cartTotal">Bs. 0</strong>
       </div>
-      <a id="checkoutLink" class="btn btn-primary checkout-btn" href="https://wa.me/59162655363?text=Hola%20quiero%20hacer%20mi%20pedido%20de%20M%C3%ADo%20M%C3%ADo%20Kids%20Clothes." target="_blank" rel="noreferrer">Finalizar pedido</a>
+      <a
+        id="checkoutLink"
+        class="button button-dark checkout-button"
+        href="https://wa.me/59162655363?text=Hola%20quiero%20hacer%20mi%20pedido%20de%20M%C3%ADo%20M%C3%ADo%20Kids%20Clothes."
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-disabled="true"
+        tabindex="-1"
+      >Sin productos</a>
     </aside>
 
-    <footer id="contacto" class="site-footer">
-      <div class="container footer-wrap">
-        <div>
-          <div class="brand small">
-            <img
-              class="brand-logo brand-logo-small"
-              src="assets/logo-mio-mio.png"
-              alt="Logo Mío Mío - Kids' Clothes"
-              onerror="this.onerror=null;this.src='data:image/svg+xml;charset=UTF-8,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 120 120%22%3E%3Crect width=%22120%22 height=%22120%22 rx=%2228%22 fill=%22%23FF8BA7%22/%3E%3Cpath d=%22M26 90V30h14l18 34 18-34h14v60H82V54L66 84H54L38 54v36H26Z%22 fill=%22white%22/%3E%3C/svg%3E';"
-            />
-            <span class="brand-text">Mío Mío - Kids' Clothes</span>
-          </div>
-          <p>Moda infantil moderna para familias que buscan estilo, calidad y comodidad.</p>
+    <footer class="site-footer" id="contacto">
+      <div class="container footer-main">
+        <div class="footer-brand">
+          <a href="#inicio" class="brand" aria-label="Mío Mío, volver al inicio">
+            <img class="brand-logo" src="assets/logo-mio-mio.png" alt="" width="64" height="64" loading="lazy" />
+            <span class="brand-copy"><strong>Mío Mío</strong><small>Kids' Clothes</small></span>
+          </a>
+          <p>Moda infantil para niñas, niños y bebés.</p>
         </div>
-        <a class="btn btn-primary" href="https://wa.me/59162655363?text=Hola%20M%C3%ADo%20M%C3%ADo%20Kids%20Clothes%2C%20quiero%20pedir%20informaci%C3%B3n" target="_blank" rel="noreferrer">Pedir información</a>
+        <div class="footer-links">
+          <div><span class="footer-label">Explora</span><a href="#colecciones">Colecciones</a><a href="#novedades">Novedades</a><a href="#catalogo">Catálogo</a></div>
+          <div><span class="footer-label">Contacto</span><a href="https://wa.me/59162655363" target="_blank" rel="noopener noreferrer">WhatsApp</a><a href="https://www.facebook.com/miomiokc" target="_blank" rel="noopener noreferrer">Facebook</a><a href="#ubicacion">Ubicación</a></div>
+        </div>
       </div>
-      <div class="container copy">
+      <div class="container footer-bottom">
         <span>© <span id="year"></span> Mío Mío - Kids' Clothes</span>
+        <a href="#inicio">Volver arriba ↑</a>
       </div>
     </footer>
 
-    <script src="script.js"></script>
+    <div class="live-message" id="liveMessage" role="status" aria-live="polite"></div>
   </body>
 </html>
