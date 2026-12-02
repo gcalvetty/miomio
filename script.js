@@ -187,10 +187,39 @@ function parseBoolean(value) {
   return ['true', '1', 'yes', 'sí', 'si'].includes(String(value || '').trim().toLowerCase());
 }
 
+
 function safeImageUrl(value) {
   const rawUrl = String(value || '').trim();
-  if (!rawUrl || /ID_DE_LA_IMAGEN/i.test(rawUrl)) return '';
 
+  if (!rawUrl || /ID_DE_LA_IMAGEN/i.test(rawUrl)) {
+    return '';
+  }
+
+  // Google Drive: convertir enlaces de archivo a URL de miniatura
+  if (rawUrl.includes('drive.google.com')) {
+    try {
+      const url = new URL(rawUrl);
+
+      // Caso: ?id=XXXXXXXX
+      let fileId = url.searchParams.get('id');
+
+      // Caso: /file/d/XXXXXXXX/...
+      if (!fileId) {
+        const match = rawUrl.match(/\/file\/d\/([^/]+)/);
+        if (match) {
+          fileId = match[1];
+        }
+      }
+
+      if (fileId) {
+        return `https://drive.google.com/thumbnail?id=${encodeURIComponent(fileId)}&sz=w1200`;
+      }
+    } catch (error) {
+      console.warn('No se pudo convertir la URL de Google Drive:', rawUrl);
+    }
+  }
+
+  // URLs HTTPS normales
   try {
     const url = new URL(rawUrl);
     return url.protocol === 'https:' ? url.href : '';
@@ -198,6 +227,7 @@ function safeImageUrl(value) {
     return '';
   }
 }
+
 
 function normalizeProduct(rawProduct) {
   const id = Number(rawProduct.id || rawProduct.ID);
