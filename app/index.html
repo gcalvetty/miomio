@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#fff8f6">
+    <meta name="description" content="Administración de productos de Mío Mío">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <title>Mío Mío — Administración</title>
+    <link rel="manifest" href="./manifest.json">
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./style.css">
+    <script src="./app.js" defer></script>
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <a class="brand" href="./" aria-label="Mío Mío administración, inicio">
+          <span class="brand-mark" aria-hidden="true">M<span>·</span>M</span>
+          <span class="brand-copy">
+            <strong>Mío Mío</strong>
+            <span>Administración</span>
+          </span>
+        </a>
+        <span class="topbar-note">Nuevo producto</span>
+      </header>
+
+      <section class="intro" aria-labelledby="page-title">
+        <span class="eyebrow">CATÁLOGO DE LA TIENDA</span>
+        <h1 id="page-title">Registra una nueva <span>prenda</span></h1>
+        <p>Completa los detalles y agrega una foto para publicarla en el catálogo.</p>
+      </section>
+
+      <form id="product-form" novalidate>
+        <section class="card photo-card" aria-labelledby="photo-title">
+          <div class="section-heading">
+            <div>
+              <span class="step-number">01</span>
+              <h2 id="photo-title">Fotografía del producto</h2>
+            </div>
+            <span class="required-note">Obligatoria</span>
+          </div>
+
+          <div id="photo-empty" class="photo-empty">
+            <span class="camera-icon" aria-hidden="true">✦</span>
+            <strong>Una buena foto hace la diferencia</strong>
+            <span>Usa una imagen clara y bien iluminada.</span>
+          </div>
+          <div id="photo-preview-wrap" class="photo-preview-wrap" hidden>
+            <img id="photo-preview" class="photo-preview" alt="Vista previa del producto">
+            <span class="preview-badge">Vista previa</span>
+          </div>
+
+          <div class="photo-actions">
+            <label class="button button-primary photo-button" for="camera-input">
+              <span aria-hidden="true">📷</span>
+              <span id="camera-label">Tomar fotografía</span>
+            </label>
+            <label class="button button-secondary photo-button" for="gallery-input">
+              <span aria-hidden="true">▧</span>
+              <span>Seleccionar desde galería</span>
+            </label>
+          </div>
+          <input id="camera-input" class="visually-hidden" type="file" accept="image/*" capture="environment">
+          <input id="gallery-input" class="visually-hidden" type="file" accept="image/*">
+          <p id="photo-error" class="field-error" hidden>Selecciona una fotografía del producto.</p>
+        </section>
+
+        <section class="card" aria-labelledby="details-title">
+          <div class="section-heading">
+            <div>
+              <span class="step-number">02</span>
+              <h2 id="details-title">Datos del producto</h2>
+            </div>
+            <span class="required-note">* Obligatorio</span>
+          </div>
+
+          <div class="field">
+            <label for="nombre">Nombre del producto <span>*</span></label>
+            <input id="nombre" name="nombre" type="text" placeholder="Ej. Vestido floreado" autocomplete="off" maxlength="120" required>
+          </div>
+
+          <div class="field">
+            <label for="categoria">Categoría <span>*</span></label>
+            <select id="categoria" name="categoria" required>
+              <option value="" selected disabled>Selecciona una categoría</option>
+              <option value="niñas">Niñas</option>
+              <option value="niños">Niños</option>
+              <option value="bebés">Bebés</option>
+            </select>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="subcategoria">Subcategoría</label>
+              <input id="subcategoria" name="subcategoria" type="text" placeholder="Ej. Vestidos" maxlength="80">
+            </div>
+            <div class="field">
+              <label for="temporada">Temporada</label>
+              <input id="temporada" name="temporada" type="text" placeholder="Ej. Verano" maxlength="60">
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="talla">Talla <span>*</span></label>
+              <input id="talla" name="talla" type="text" placeholder="Ej. 4, 6-12M" maxlength="30" required>
+            </div>
+            <div class="field">
+              <label for="color">Color <span>*</span></label>
+              <input id="color" name="color" type="text" placeholder="Ej. Rosa pastel" maxlength="50" required>
+            </div>
+          </div>
+
+          <div class="field-row">
+            <div class="field">
+              <label for="precio">Precio (BOB) <span>*</span></label>
+              <div class="input-with-prefix">
+                <span aria-hidden="true">Bs</span>
+                <input id="precio" name="precio" type="number" inputmode="decimal" min="0" step="0.01" placeholder="0.00" required>
+              </div>
+            </div>
+            <div class="field">
+              <label for="stock">Stock <span>*</span></label>
+              <input id="stock" name="stock" type="number" inputmode="numeric" min="0" step="1" placeholder="0" required>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="descripcion">Descripción</label>
+            <textarea id="descripcion" name="descripcion" rows="4" placeholder="Describe el producto, sus materiales o detalles especiales." maxlength="600"></textarea>
+            <span class="field-hint">Opcional · hasta 600 caracteres</span>
+          </div>
+        </section>
+
+        <section class="card highlights-card" aria-labelledby="highlights-title">
+          <div class="section-heading">
+            <div>
+              <span class="step-number">03</span>
+              <h2 id="highlights-title">En la tienda</h2>
+            </div>
+          </div>
+          <label class="toggle-row" for="destacado">
+            <span class="toggle-icon featured-icon" aria-hidden="true">★</span>
+            <span class="toggle-copy">
+              <strong>Producto destacado</strong>
+              <span>Resáltalo en el catálogo</span>
+            </span>
+            <input id="destacado" name="destacado" type="checkbox">
+            <span class="toggle-control" aria-hidden="true"></span>
+          </label>
+          <label class="toggle-row" for="es_novedad">
+            <span class="toggle-icon new-icon" aria-hidden="true">N</span>
+            <span class="toggle-copy">
+              <strong>Novedad</strong>
+              <span>Guarda la foto en la carpeta de novedades</span>
+            </span>
+            <input id="es_novedad" name="es_novedad" type="checkbox">
+            <span class="toggle-control" aria-hidden="true"></span>
+          </label>
+        </section>
+
+        <div id="form-message" class="form-message" role="status" aria-live="polite" hidden></div>
+        <button id="submit-button" class="button button-submit" type="submit">
+          <span class="submit-spinner" aria-hidden="true"></span>
+          <span id="submit-label">Guardar producto</span>
+          <span class="submit-arrow" aria-hidden="true">→</span>
+        </button>
+        <p class="secure-note"><span aria-hidden="true">⌑</span> La imagen se enviará de forma segura para registrarla en la tienda.</p>
+      </form>
+
+      <footer class="footer">Mío Mío <span>·</span> Hecho con cariño para los más pequeños</footer>
+    </main>
+  </body>
+</html>
