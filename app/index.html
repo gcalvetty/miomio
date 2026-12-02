@@ -10,7 +10,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
     <title>Mío Mío — Administración</title>
     <link rel="manifest" href="./manifest.json">
-    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+    <link rel="icon" href="../assets/logo-mio-mio.png" type="image/svg+xml">
     <link rel="stylesheet" href="./style.css">
     <script src="./app.js" defer></script>
   </head>
@@ -18,12 +18,16 @@
     <main class="app-shell">
       <header class="topbar">
         <a class="brand" href="./" aria-label="Mío Mío administración, inicio">
-          <span class="brand-mark" aria-hidden="true">M<span>·</span>M</span>
-          <span class="brand-copy">
-            <strong>Mío Mío</strong>
-            <span>Administración</span>
-          </span>
-        </a>
+        <img
+          class="brand-logo"
+          src="../assets/logo-mio-mio.png"
+          alt="Mío Mío"
+        >
+        <span class="brand-copy">
+          <strong>Mío Mío</strong>
+          <span>Administración</span>
+        </span>
+      </a>
         <span class="topbar-note">Nuevo producto</span>
       </header>
 
@@ -106,11 +110,43 @@
           <div class="field-row">
             <div class="field">
               <label for="talla">Talla <span>*</span></label>
-              <input id="talla" name="talla" type="text" placeholder="Ej. 4, 6-12M" maxlength="30" required>
+              <select id="talla" name="talla" required>
+                <option value="" selected disabled>Selecciona una talla</option>
+                <option value="0-3M">0-3M</option>
+                <option value="3-6M">3-6M</option>
+                <option value="6-12M">6-12M</option>
+                <option value="1">1</option>
+                <option value="2">2</option>
+                <option value="3">3</option>
+                <option value="4">4</option>
+                <option value="5">5</option>
+                <option value="6">6</option>
+                <option value="8">8</option>
+                <option value="10">10</option>
+                <option value="12">12</option>
+                <option value="14">14</option>
+              </select>
             </div>
             <div class="field">
               <label for="color">Color <span>*</span></label>
-              <input id="color" name="color" type="text" placeholder="Ej. Rosa pastel" maxlength="50" required>
+              <select id="color" name="color" required>
+                <option value="" selected disabled>Selecciona un color</option>
+                <option value="Blanco">Blanco</option>
+                <option value="Negro">Negro</option>
+                <option value="Rojo">Rojo</option>
+                <option value="Rosa">Rosa</option>
+                <option value="Rosado">Rosado</option>
+                <option value="Celeste">Celeste</option>
+                <option value="Azul">Azul</option>
+                <option value="Verde">Verde</option>
+                <option value="Amarillo">Amarillo</option>
+                <option value="Naranja">Naranja</option>
+                <option value="Morado">Morado</option>
+                <option value="Beige">Beige</option>
+                <option value="Gris">Gris</option>
+                <option value="Café">Café</option>
+                <option value="Multicolor">Multicolor</option>
+              </select>
             </div>
           </div>
 

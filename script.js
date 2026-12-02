@@ -232,34 +232,77 @@ function safeImageUrl(value) {
 function normalizeProduct(rawProduct) {
   const id = Number(rawProduct.id || rawProduct.ID);
   const name = String(rawProduct.nombre || rawProduct.name || '').trim();
-  const category = String(rawProduct.categoria || rawProduct.category || '').trim().toLowerCase().normalize('NFC');
-  const price = Number(rawProduct.precio || rawProduct.price);
+  const category = String(
+    rawProduct.categoria || rawProduct.category || ''
+  ).trim().toLowerCase().normalize('NFC');
+
+  const priceRaw = String(rawProduct.precio ?? rawProduct.price ?? '').trim();
+
+  const price = Number(
+    priceRaw
+      .replace(/[^\d,.-]/g, '')
+      .replace(',', '.')
+  );
+
   const stockValue = String(rawProduct.stock ?? '').trim();
-  const stock = stockValue && Number.isFinite(Number(stockValue)) && Number(stockValue) >= 0
-    ? Number(stockValue)
-    : null;
+
+  const stock =
+    stockValue &&
+    Number.isFinite(Number(stockValue)) &&
+    Number(stockValue) >= 0
+      ? Number(stockValue)
+      : null;
+
   const sizes = String(rawProduct.talla || rawProduct.size || '')
     .split(/[;,]/)
     .map((size) => size.trim())
     .filter(Boolean);
+
   const colors = String(rawProduct.color || '')
     .split(/[;,]/)
     .map((color) => color.trim())
     .filter(Boolean);
 
-  if (!Number.isInteger(id) || id <= 0 || !name || !categories.includes(category) || !Number.isFinite(price) || price < 0) {
+  const productoValido =
+    Number.isInteger(id) &&
+    id > 0 &&
+    !!name &&
+    categories.includes(category) &&
+    Number.isFinite(price) &&
+    price >= 0;
+
+
+
+  if (!productoValido) {
+    console.error('❌ PRODUCTO DESCARTADO:', {
+      idValido: Number.isInteger(id) && id > 0,
+      nombreValido: !!name,
+      categoriaValida: categories.includes(category),
+      precioValido: Number.isFinite(price) && price >= 0,
+      id,
+      name,
+      category,
+      price
+    });
+
     return null;
   }
+
+
 
   return {
     id,
     name,
     category,
     price,
-    description: String(rawProduct.descripcion || rawProduct.tagline || '').trim(),
+    description: String(
+      rawProduct.descripcion || rawProduct.tagline || ''
+    ).trim(),
     colors,
     sizes: sizes.length ? sizes : ['General'],
-    imageUrl: safeImageUrl(rawProduct.url_imagen || rawProduct.urlImagen),
+    imageUrl: safeImageUrl(
+      rawProduct.url_imagen || rawProduct.urlImagen
+    ),
     stock,
     featured: parseBoolean(rawProduct.destacado),
     isNew: parseBoolean(rawProduct.es_novedad)
