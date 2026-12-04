@@ -138,6 +138,13 @@ let cart = loadCart();
 let messageTimer;
 let returnFocusTo;
 let catalogLoadInProgress = false;
+let checkoutValidationInProgress = false;
+let checkoutValidationPassed = false;
+let checkoutValidationFailed = false;
+let checkoutValidatedAt = 0;
+let checkoutStatusMessage = '';
+
+const checkoutValidationMaxAge = 30000;
 
 function announce(message) {
   liveMessage.textContent = message;
@@ -175,6 +182,13 @@ function saveCart() {
     announce('No se pudo guardar el carrito en este navegador.');
     console.error('No se pudo guardar el carrito:', error);
   }
+}
+
+function invalidateCheckoutValidation() {
+  checkoutValidationPassed = false;
+  checkoutValidationFailed = false;
+  checkoutValidatedAt = 0;
+  checkoutStatusMessage = '';
 }
 
 function escapeHtml(value) {
@@ -370,6 +384,32 @@ function parseCsv(csvString) {
   });
 }
 
+async function fetchCatalogProducts() {
+  const requestUrl = new URL(PRODUCTS_CSV_URL);
+  requestUrl.searchParams.set('cacheBust', String(Date.now()));
+  const response = await fetch(requestUrl.toString(), { cache: 'no-store' });
+  if (!response.ok) throw new Error(`Google Sheets respondió con estado ${response.status}.`);
+
+  const rows = parseCsv(await response.text());
+  const activeRows = rows.filter((row) => parseBoolean(row.activo));
+  const normalizedProducts = activeRows.map(normalizeProduct);
+  const invalidProductCount = normalizedProducts.filter((product) => !product).length;
+  const importedProducts = normalizedProducts.filter(Boolean);
+  const uniqueProducts = importedProducts.filter((product, index, list) => (
+    list.findIndex((candidate) => candidate.id === product.id) === index
+  ));
+
+  if (activeRows.length && !uniqueProducts.length) {
+    throw new Error('El CSV contiene productos activos, pero ninguno tiene datos válidos.');
+  }
+
+  return {
+    products: uniqueProducts,
+    activeProductCount: activeRows.length,
+    invalidProductCount
+  };
+}
+
 function setCatalogStatus(state, message, canRetry = false) {
   catalogStatus.dataset.state = state;
   catalogStatusMessage.textContent = message;
@@ -386,22 +426,18 @@ function renderCatalogLoading() {
 }
 
 async function loadProductsFromCsv() {
-  if (catalogLoadInProgress) return;
+  if (catalogLoadInProgress || checkoutValidationInProgress) return;
 
   catalogLoadInProgress = true;
+  invalidateCheckoutValidation();
   setCatalogStatus('loading', 'Consultando el catálogo…');
   renderCatalogLoading();
+  updateCartUI();
 
   try {
-    const requestUrl = new URL(PRODUCTS_CSV_URL);
-    requestUrl.searchParams.set('cacheBust', String(Date.now()));
-    const response = await fetch(requestUrl.toString(), { cache: 'no-store' });
-    if (!response.ok) throw new Error(`Google Sheets respondió con estado ${response.status}.`);
+    const catalog = await fetchCatalogProducts();
 
-    const rows = parseCsv(await response.text());
-    const activeRows = rows.filter((row) => parseBoolean(row.activo));
-
-    if (!activeRows.length) {
+    if (!catalog.activeProductCount) {
       products = [];
       renderAllProducts();
       updateCartUI();
@@ -409,24 +445,13 @@ async function loadProductsFromCsv() {
       return;
     }
 
-    const normalizedProducts = activeRows.map(normalizeProduct);
-    const invalidProductCount = normalizedProducts.filter((product) => !product).length;
-    const importedProducts = normalizedProducts.filter(Boolean);
-    const uniqueProducts = importedProducts.filter((product, index, list) => (
-      list.findIndex((candidate) => candidate.id === product.id) === index
-    ));
-
-    if (!uniqueProducts.length) {
-      throw new Error('El CSV contiene productos activos, pero ninguno tiene datos válidos.');
-    }
-
-    products = uniqueProducts;
+    products = catalog.products;
     renderAllProducts();
     updateCartUI();
-    if (invalidProductCount) {
+    if (catalog.invalidProductCount) {
       setCatalogStatus(
         'warning',
-        `Se omitieron ${invalidProductCount} producto${invalidProductCount === 1 ? '' : 's'} activo${invalidProductCount === 1 ? '' : 's'} por datos inválidos.`
+        `Se omitieron ${catalog.invalidProductCount} producto${catalog.invalidProductCount === 1 ? '' : 's'} activo${catalog.invalidProductCount === 1 ? '' : 's'} por datos inválidos.`
       );
     } else {
       setCatalogStatus('ready', '');
@@ -444,6 +469,7 @@ async function loadProductsFromCsv() {
   } finally {
     catalogLoadInProgress = false;
     retryCatalogButton.disabled = false;
+    updateCartUI();
   }
 }
 
@@ -496,6 +522,7 @@ function addToCart(productId) {
     return;
   }
 
+  invalidateCheckoutValidation();
   cart.push({ id: product.id, quantity: 1 });
   saveCart();
   updateCartUI();
@@ -504,6 +531,7 @@ function addToCart(productId) {
 }
 
 function removeFromCart(productId) {
+  invalidateCheckoutValidation();
   cart = cart.filter((item) => item.id !== Number(productId));
   saveCart();
   updateCartUI();
@@ -521,6 +549,22 @@ function getCartSummary() {
     summary.totalPrice += product.price;
     return summary;
   }, { totalItems: 0, totalPrice: 0 });
+}
+
+function hasUnavailableCartItems() {
+  return cart.some((item) => {
+    const product = getProductById(item.id);
+    return product && product.stock === 0;
+  });
+}
+
+function isCheckoutValidationCurrent() {
+  return checkoutValidationPassed
+    && Date.now() - checkoutValidatedAt <= checkoutValidationMaxAge
+    && !checkoutValidationInProgress
+    && !catalogLoadInProgress
+    && !checkoutValidationFailed
+    && !hasUnavailableCartItems();
 }
 
 function renderProductCard(product) {
@@ -621,22 +665,30 @@ function renderAllProducts() {
 }
 
 function renderCart() {
+  const statusMessage = checkoutStatusMessage
+    ? `<p class="checkout-notice" role="status">${escapeHtml(checkoutStatusMessage)}</p>`
+    : '';
+
   if (!cart.length) {
-    cartItems.innerHTML = '<p class="cart-empty">Tu carrito está vacío.</p>';
+    cartItems.innerHTML = `${statusMessage}<p class="cart-empty">Tu carrito está vacío.</p>`;
     cartTotal.textContent = formatPrice(0);
-    checkoutLink.href = `https://wa.me/${WHATSAPP_NUMBER}?text=Hola%20quiero%20hacer%20mi%20pedido%20de%20M%C3%ADo%20M%C3%ADo%20Kids%20Clothes.`;
+    checkoutLink.removeAttribute('href');
     return;
   }
 
-  cartItems.innerHTML = cart.map((item) => {
+  cartItems.innerHTML = `${statusMessage}${cart.map((item) => {
     const product = getProductById(item.id);
     if (!product) return '';
+    const availability = product.stock === 0
+      ? '<p class="product-stock out-of-stock" role="status">Agotado. Quítalo para continuar.</p>'
+      : '';
 
     return `
       <article class="cart-item">
         <div>
           <h3>${escapeHtml(product.name)}</h3>
           <p>${formatPrice(product.price)} · 1 unidad</p>
+          ${availability}
         </div>
         <div class="cart-controls">
           <span>${formatPrice(product.price)}</span>
@@ -649,7 +701,7 @@ function renderCart() {
         </div>
       </article>
     `;
-  }).join('');
+  }).join('')}`;
 
   const { totalPrice } = getCartSummary();
   cartTotal.textContent = formatPrice(totalPrice);
@@ -676,7 +728,65 @@ function renderCart() {
     '',
     `Total estimado: ${formatPrice(totalPrice)}`
   ].join('\n');
-  checkoutLink.href = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(orderMessage)}`;
+  checkoutLink.href = isCheckoutValidationCurrent()
+    ? `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(orderMessage)}`
+    : '#';
+}
+
+async function validateCheckoutAvailability() {
+  if (!cart.length || checkoutValidationInProgress) return;
+  if (catalogLoadInProgress) {
+    checkoutValidationFailed = true;
+    checkoutStatusMessage = 'Espera a que termine la actualización del catálogo antes de verificar el pedido.';
+    openCart();
+    updateCartUI();
+    return;
+  }
+
+  checkoutValidationInProgress = true;
+  checkoutValidationPassed = false;
+  checkoutValidationFailed = false;
+  checkoutStatusMessage = 'Consultando el catálogo actualizado…';
+  openCart();
+  updateCartUI();
+
+  try {
+    const catalog = await fetchCatalogProducts();
+    const latestProductsById = new Map(catalog.products.map((product) => [product.id, product]));
+    let unverifiedProductCount = 0;
+
+    cart.forEach((item) => {
+      const currentProduct = getProductById(item.id);
+      const latestProduct = latestProductsById.get(item.id);
+      if (!currentProduct || !latestProduct) {
+        unverifiedProductCount += 1;
+        return;
+      }
+
+      Object.assign(currentProduct, latestProduct);
+      if (latestProduct.stock === null) unverifiedProductCount += 1;
+    });
+
+    renderAllProducts();
+
+    if (unverifiedProductCount) {
+      checkoutValidationFailed = true;
+      checkoutStatusMessage = 'No se pudo confirmar el stock de todos los productos. El pedido está bloqueado; actualiza el catálogo o retira los artículos no confirmados.';
+    } else if (hasUnavailableCartItems()) {
+      checkoutStatusMessage = 'Hay productos agotados. Puedes quitarlos del carrito y volver a verificar.';
+    } else {
+      checkoutValidationPassed = true;
+      checkoutValidatedAt = Date.now();
+      checkoutStatusMessage = 'Disponibilidad confirmada. Pulsa nuevamente para continuar a WhatsApp.';
+    }
+  } catch (error) {
+    checkoutValidationFailed = true;
+    checkoutStatusMessage = 'No se pudo consultar el catálogo actualizado. Por seguridad, el pedido está bloqueado; inténtalo nuevamente cuando haya conexión.';
+    console.warn('No se pudo verificar el stock antes del pedido:', error.message);
+  } finally {
+    checkoutValidationInProgress = false;
+    updateCartUI();
+  }
 }
 
 function updateProductButtons() {
@@ -694,19 +804,54 @@ function updateProductButtons() {
 
 function updateCartUI() {
   const { totalItems } = getCartSummary();
-  const disabled = totalItems === 0;
+  const hasCartItems = cart.length > 0;
+  const hasUnavailableItems = hasUnavailableCartItems();
+  const isValidated = isCheckoutValidationCurrent();
+  const isVerifying = checkoutValidationInProgress || catalogLoadInProgress;
+  const disabled = !hasCartItems || isVerifying;
+
+  if (checkoutValidationPassed && !isValidated && !isVerifying) {
+    checkoutValidationPassed = false;
+    checkoutValidatedAt = 0;
+    checkoutStatusMessage = 'La verificación caducó. Comprueba nuevamente antes de continuar.';
+  }
+
   cartCount.textContent = String(totalItems);
   cartButton.setAttribute('aria-label', `Abrir carrito (${totalItems} ${totalItems === 1 ? 'producto' : 'productos'})`);
 
   [buyButton, checkoutLink].forEach((link) => {
     link.setAttribute('aria-disabled', String(disabled));
+    link.setAttribute('role', isValidated ? 'link' : 'button');
     link.tabIndex = disabled ? -1 : 0;
   });
-  buyButton.textContent = disabled ? 'Sin productos' : 'Comprar por WhatsApp';
-  checkoutLink.textContent = disabled ? 'Sin productos' : 'Finalizar pedido';
+  const checkoutLabel = !hasCartItems
+    ? 'Sin productos'
+    : isVerifying
+      ? 'Verificando disponibilidad…'
+      : isValidated
+        ? 'Continuar a WhatsApp'
+        : hasUnavailableItems
+          ? 'Verificar disponibilidad otra vez'
+          : checkoutValidationFailed
+            ? 'Reintentar verificación'
+            : 'Verificar disponibilidad';
+  buyButton.textContent = !hasCartItems
+    ? 'Sin productos'
+    : isVerifying
+      ? 'Verificando…'
+      : isValidated ? 'Continuar a WhatsApp' : 'Verificar stock';
+  checkoutLink.textContent = checkoutLabel;
   updateProductButtons();
   renderCart();
-  buyButton.href = checkoutLink.href;
+  if (!hasCartItems) {
+    buyButton.removeAttribute('href');
+    checkoutLink.removeAttribute('href');
+  } else if (isValidated) {
+    buyButton.href = checkoutLink.href;
+  } else {
+    buyButton.href = '#';
+    checkoutLink.href = '#';
+  }
 }
 
 function openCart() {
@@ -794,6 +939,16 @@ function setMobileMenuOpen(open) {
   mainNav.classList.toggle('is-open', open);
 }
 
+function handleCheckoutClick(event) {
+  if (isCheckoutValidationCurrent()) {
+    return;
+  }
+
+  event.preventDefault();
+  if (!cart.length || checkoutValidationInProgress || catalogLoadInProgress) return;
+  void validateCheckoutAvailability();
+}
+
 function setupEvents() {
   cartButton.addEventListener('click', openCart);
   closeCartButton.addEventListener('click', closeCart);
@@ -802,8 +957,16 @@ function setupEvents() {
   document.addEventListener('click', handleCartAction);
 
   [buyButton, checkoutLink].forEach((link) => {
-    link.addEventListener('click', (event) => {
-      if (link.getAttribute('aria-disabled') === 'true') event.preventDefault();
+    link.addEventListener('click', handleCheckoutClick);
+    link.addEventListener('keydown', (event) => {
+      if (
+        event.key === ' '
+        && link.getAttribute('role') === 'button'
+        && link.getAttribute('aria-disabled') !== 'true'
+      ) {
+        event.preventDefault();
+        link.click();
+      }
     });
   });
 

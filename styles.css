@@ -1107,6 +1107,16 @@ figure {
   text-align: center;
 }
 
+.checkout-notice {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--accent);
+  background: #f4f1ea;
+  color: var(--ink);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
 .cart-item {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
