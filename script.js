@@ -532,7 +532,7 @@ function renderProductCard(product) {
     : '';
   const category = escapeHtml(product.category);
   const sizeList = escapeHtml(product.sizes.join(' · '));
-  const description = escapeHtml(product.description);
+  const description = escapeHtml(product.description || product.tagline || '');
   const buttonLabel = soldOut ? 'Agotado' : inCart ? 'En el carrito' : 'Agregar';
   const availability = soldOut
     ? '<span class="product-stock out-of-stock">Agotado</span>'
