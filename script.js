@@ -113,6 +113,9 @@ const productGrid = document.getElementById('productGrid');
 const newProductsGrid = document.getElementById('newProductsGrid');
 const featuredProductsGrid = document.getElementById('featuredProductsGrid');
 const catalogCount = document.getElementById('catalogCount');
+const catalogStatus = document.getElementById('catalogStatus');
+const catalogStatusMessage = document.getElementById('catalogStatusMessage');
+const retryCatalogButton = document.getElementById('retryCatalogButton');
 const cartCount = document.getElementById('cartCount');
 const cartItems = document.getElementById('cartItems');
 const cartTotal = document.getElementById('cartTotal');
@@ -130,10 +133,11 @@ const sizeButtons = document.querySelectorAll('.size-btn');
 
 let activeCategory = 'todos';
 let activeSizeFilter = 'todos';
-let products = [...fallbackProducts];
+let products = [];
 let cart = loadCart();
 let messageTimer;
 let returnFocusTo;
+let catalogLoadInProgress = false;
 
 function announce(message) {
   liveMessage.textContent = message;
@@ -340,16 +344,29 @@ function parseCsv(csvString) {
     }
   }
 
+  if (insideQuotes) {
+    throw new Error('El CSV contiene una comilla sin cerrar.');
+  }
+
   if (current || currentRow.length) {
     currentRow.push(current);
     if (currentRow.some((cell) => cell.trim() !== '')) rows.push(currentRow);
   }
 
-  if (!rows.length) return [];
+  if (!rows.length) {
+    throw new Error('El CSV no contiene encabezados.');
+  }
+
   const [headers, ...values] = rows;
   const normalizedHeaders = headers.map((header, index) => (
     index === 0 ? header.trim().replace(/^\uFEFF/, '') : header.trim()
   ));
+  const requiredHeaders = ['id', 'nombre', 'categoria', 'precio', 'activo'];
+  const missingHeaders = requiredHeaders.filter((header) => !normalizedHeaders.includes(header));
+
+  if (missingHeaders.length) {
+    throw new Error(`El CSV no contiene las columnas requeridas: ${missingHeaders.join(', ')}.`);
+  }
 
   return values.map((row) => {
     const item = {};
@@ -360,7 +377,28 @@ function parseCsv(csvString) {
   });
 }
 
+function setCatalogStatus(state, message, canRetry = false) {
+  catalogStatus.dataset.state = state;
+  catalogStatusMessage.textContent = message;
+  catalogStatus.hidden = state === 'ready';
+  retryCatalogButton.hidden = !canRetry;
+  retryCatalogButton.disabled = state === 'loading';
+}
+
+function renderCatalogLoading() {
+  productGrid.innerHTML = '<p class="grid-message">Cargando catálogo…</p>';
+  newProductsGrid.innerHTML = '<p class="grid-message">Cargando novedades…</p>';
+  featuredProductsGrid.innerHTML = '<p class="grid-message">Cargando selección…</p>';
+  catalogCount.textContent = '';
+}
+
 async function loadProductsFromCsv() {
+  if (catalogLoadInProgress) return;
+
+  catalogLoadInProgress = true;
+  setCatalogStatus('loading', 'Consultando el catálogo…');
+  renderCatalogLoading();
+
   try {
     const requestUrl = new URL(PRODUCTS_CSV_URL);
     requestUrl.searchParams.set('cacheBust', String(Date.now()));
@@ -368,25 +406,51 @@ async function loadProductsFromCsv() {
     if (!response.ok) throw new Error(`Google Sheets respondió con estado ${response.status}.`);
 
     const rows = parseCsv(await response.text());
-    const importedProducts = rows
-      .filter((row) => parseBoolean(row.activo))
-      .map(normalizeProduct)
-      .filter(Boolean);
+    const activeRows = rows.filter((row) => parseBoolean(row.activo));
+
+    if (!activeRows.length) {
+      products = [];
+      renderAllProducts();
+      updateCartUI();
+      setCatalogStatus('empty', 'El catálogo se cargó correctamente, pero no hay productos activos.', true);
+      return;
+    }
+
+    const normalizedProducts = activeRows.map(normalizeProduct);
+    const invalidProductCount = normalizedProducts.filter((product) => !product).length;
+    const importedProducts = normalizedProducts.filter(Boolean);
     const uniqueProducts = importedProducts.filter((product, index, list) => (
       list.findIndex((candidate) => candidate.id === product.id) === index
     ));
 
     if (!uniqueProducts.length) {
-      throw new Error('La hoja no contiene productos activos válidos.');
+      throw new Error('El CSV contiene productos activos, pero ninguno tiene datos válidos.');
     }
 
     products = uniqueProducts;
     renderAllProducts();
     updateCartUI();
+    if (invalidProductCount) {
+      setCatalogStatus(
+        'warning',
+        `Se omitieron ${invalidProductCount} producto${invalidProductCount === 1 ? '' : 's'} activo${invalidProductCount === 1 ? '' : 's'} por datos inválidos.`
+      );
+    } else {
+      setCatalogStatus('ready', '');
+    }
   } catch (error) {
     console.warn('No se pudo actualizar el catálogo desde Google Sheets:', error.message);
+    products = [...fallbackProducts];
     renderAllProducts();
-    catalogCount.textContent = 'Mostrando el catálogo disponible en esta página.';
+    updateCartUI();
+    setCatalogStatus(
+      'demo',
+      'No se pudo cargar el catálogo. Se muestra un catálogo de demostración que no representa el inventario actual.',
+      true
+    );
+  } finally {
+    catalogLoadInProgress = false;
+    retryCatalogButton.disabled = false;
   }
 }
 
@@ -519,7 +583,10 @@ function renderProducts() {
     (activeCategory === 'todos' || product.category === activeCategory)
     && matchesSizeFilter(product)
   ));
-  renderGrid(productGrid, visibleProducts, 'No hay productos para esta selección.');
+  const emptyMessage = products.length
+    ? 'No hay productos para esta selección.'
+    : 'No hay productos activos en este momento.';
+  renderGrid(productGrid, visibleProducts, emptyMessage);
   catalogCount.textContent = `${visibleProducts.length} ${visibleProducts.length === 1 ? 'prenda' : 'prendas'}`;
 }
 
@@ -707,6 +774,7 @@ function setupEvents() {
   cartButton.addEventListener('click', openCart);
   closeCartButton.addEventListener('click', closeCart);
   cartBackdrop.addEventListener('click', closeCart);
+  retryCatalogButton.addEventListener('click', loadProductsFromCsv);
   document.addEventListener('click', handleCartAction);
 
   [buyButton, checkoutLink].forEach((link) => {
@@ -760,8 +828,6 @@ document.addEventListener('DOMContentLoaded', () => {
   setupYear();
   setupFilters();
   setupEvents();
-  renderAllProducts();
-  updateCartUI();
   saveCart();
   loadProductsFromCsv();
 });

@@ -85,6 +85,13 @@
     </header>
 
     <main>
+      <div class="catalog-status container" id="catalogStatus" data-state="loading" role="status" aria-live="polite">
+        <p id="catalogStatusMessage">Consultando el catálogo…</p>
+        <button class="button button-dark catalog-retry" id="retryCatalogButton" type="button" hidden>
+          Reintentar
+        </button>
+      </div>
+
       <section class="hero" id="inicio">
         <div class="container hero-layout">
           <div class="hero-copy">
