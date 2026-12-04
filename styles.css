@@ -734,18 +734,29 @@ figure {
 
 .product-details {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
+  flex-wrap: wrap;
   gap: 12px;
   margin-top: 12px;
   color: var(--ink-soft);
   font-size: 0.73rem;
 }
 
-.product-sizes {
-  overflow: hidden;
-  text-overflow: ellipsis;
+.product-attributes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  min-width: 0;
+}
+
+.product-attribute {
   white-space: nowrap;
+}
+
+.product-attribute-label {
+  color: var(--ink);
+  font-weight: 600;
 }
 
 .product-stock {

@@ -5,8 +5,8 @@ const fallbackProducts = [
     category: 'niñas',
     price: 180,
     tagline: 'Conjunto fresco para niñas',
-    colors: ['Pastel', 'Rosa', 'Blanco'],
-    sizes: ['4', '6', '8', '10'],
+    talla: '4',
+    color: 'Pastel',
     imageUrl: '',
     stock: null,
     featured: true,
@@ -18,8 +18,8 @@ const fallbackProducts = [
     category: 'niños',
     price: 210,
     tagline: 'Prendas cómodas para diario',
-    colors: ['Azul', 'Verde', 'Negro'],
-    sizes: ['6', '8', '10', '12', '14'],
+    talla: '10',
+    color: 'Azul',
     imageUrl: '',
     stock: null,
     featured: true,
@@ -31,8 +31,8 @@ const fallbackProducts = [
     category: 'niñas',
     price: 195,
     tagline: 'Modernidad y alegría',
-    colors: ['Lavanda', 'Crema', 'Coral'],
-    sizes: ['5', '7', '9', '11', '13'],
+    talla: '5',
+    color: 'Lavanda',
     imageUrl: '',
     stock: null,
     featured: true,
@@ -44,8 +44,8 @@ const fallbackProducts = [
     category: 'bebés',
     price: 160,
     tagline: 'Acolchado y muy cómodo',
-    colors: ['Bebé', 'Crema', 'Blanco'],
-    sizes: ['0-3M', '3-6M', '6-9M', '9-12M'],
+    talla: '0-3M',
+    color: 'Crema',
     imageUrl: '',
     stock: null,
     featured: true,
@@ -57,8 +57,8 @@ const fallbackProducts = [
     category: 'niños',
     price: 150,
     tagline: 'Ideal para dormir y jugar',
-    colors: ['Estrella', 'Azul', 'Gris'],
-    sizes: ['4', '6', '8', '10', '12'],
+    talla: '12',
+    color: 'Estrella',
     imageUrl: '',
     stock: null,
     featured: true,
@@ -70,8 +70,8 @@ const fallbackProducts = [
     category: 'niñas',
     price: 220,
     tagline: 'Elegancia para ocasiones',
-    colors: ['Rosa', 'Blanco', 'Morado'],
-    sizes: ['6', '8', '10', '12', '14'],
+    talla: '14',
+    color: 'Rosa',
     imageUrl: '',
     stock: null,
     featured: true,
@@ -83,8 +83,8 @@ const fallbackProducts = [
     category: 'niños',
     price: 170,
     tagline: 'Look urbano y funcional',
-    colors: ['Naranja', 'Negro', 'Celeste'],
-    sizes: ['6', '8', '10', '12', '14'],
+    talla: '14',
+    color: 'Naranja',
     imageUrl: '',
     stock: null,
     featured: true,
@@ -96,8 +96,8 @@ const fallbackProducts = [
     category: 'bebés',
     price: 90,
     tagline: 'Práctico y súper suave',
-    colors: ['Blanco', 'Beige', 'Lavanda'],
-    sizes: ['0-3M', '3-6M', '6-9M', '9-12M'],
+    talla: '3-6M',
+    color: 'Blanco',
     imageUrl: '',
     stock: null,
     featured: true,
@@ -257,15 +257,8 @@ function normalizeProduct(rawProduct) {
       ? Number(stockValue)
       : null;
 
-  const sizes = String(rawProduct.talla || rawProduct.size || '')
-    .split(/[;,]/)
-    .map((size) => size.trim())
-    .filter(Boolean);
-
-  const colors = String(rawProduct.color || '')
-    .split(/[;,]/)
-    .map((color) => color.trim())
-    .filter(Boolean);
+  const talla = String(rawProduct.talla ?? '').trim();
+  const color = String(rawProduct.color ?? '').trim();
 
   const productoValido =
     Number.isInteger(id) &&
@@ -302,8 +295,8 @@ function normalizeProduct(rawProduct) {
     description: String(
       rawProduct.descripcion || rawProduct.tagline || ''
     ).trim(),
-    colors,
-    sizes: sizes.length ? sizes : ['General'],
+    talla,
+    color,
     imageUrl: safeImageUrl(
       rawProduct.url_imagen || rawProduct.urlImagen
     ),
@@ -464,13 +457,20 @@ function formatPrice(value) {
 function matchesSizeFilter(product) {
   if (activeSizeFilter === 'todos') return true;
 
-  const sizeRangeMap = {
+  const talla = String(product.talla ?? '').trim();
+
+  if (activeSizeFilter === 'bebes') {
+    return /^\d+-\d+M$/i.test(talla);
+  }
+
+  const sizeFilterMap = {
+    '1': ['1'],
     '2-6': ['2', '3', '4', '5', '6'],
-    '8-12': ['7', '8', '9', '10', '11', '12'],
-    '14-16': ['13', '14', '15', '16']
+    '8-12': ['8', '9', '10', '11', '12'],
+    '14-16': ['14', '15', '16']
   };
-  const allowedSizes = sizeRangeMap[activeSizeFilter] || [];
-  return product.sizes.some((size) => allowedSizes.includes(String(size).trim()));
+  const allowedSizes = sizeFilterMap[activeSizeFilter] || [];
+  return allowedSizes.includes(talla);
 }
 
 function getProductById(productId) {
@@ -531,7 +531,16 @@ function renderProductCard(product) {
     ? `<img class="product-photo" src="${escapeHtml(product.imageUrl)}" alt="${escapeHtml(product.name)}" loading="lazy" decoding="async" />`
     : '';
   const category = escapeHtml(product.category);
-  const sizeList = escapeHtml(product.sizes.join(' · '));
+  const talla = String(product.talla ?? '').trim();
+  const color = String(product.color ?? '').trim();
+  const productAttributes = [
+    talla
+      ? `<span class="product-attribute"><span class="product-attribute-label">Talla:</span> ${escapeHtml(talla)}</span>`
+      : '',
+    color
+      ? `<span class="product-attribute"><span class="product-attribute-label">Color:</span> ${escapeHtml(color)}</span>`
+      : ''
+  ].filter(Boolean).join('');
   const description = escapeHtml(product.description || product.tagline || '');
   const buttonLabel = soldOut ? 'Agotado' : inCart ? 'En el carrito' : 'Agregar';
   const availability = soldOut
@@ -539,6 +548,14 @@ function renderProductCard(product) {
     : product.stock === null
       ? ''
       : '<span class="product-stock">Disponible</span>';
+  const productDetails = productAttributes || availability
+    ? `
+        <div class="product-details">
+          ${productAttributes ? `<div class="product-attributes">${productAttributes}</div>` : ''}
+          ${availability}
+        </div>
+      `
+    : '';
 
   return `
     <article class="product-card">
@@ -551,10 +568,7 @@ function renderProductCard(product) {
         <p class="product-category">${category}</p>
         <h3 class="product-name">${escapeHtml(product.name)}</h3>
         ${description ? `<p class="product-description">${description}</p>` : ''}
-        <div class="product-details">
-          <span class="product-sizes">Tallas: ${sizeList}</span>
-          ${availability}
-        </div>
+        ${productDetails}
         <div class="product-row">
           <strong class="product-price">${formatPrice(product.price)}</strong>
           <button
@@ -643,7 +657,17 @@ function renderCart() {
   const orderLines = cart
     .map((item) => {
       const product = getProductById(item.id);
-      return product ? `• ${product.name} x1 — ${formatPrice(product.price)}` : '';
+      if (!product) return '';
+
+      const talla = product.talla || 'No especificada';
+      const color = product.color || 'No especificado';
+      return [
+        `• ${product.name}`,
+        `Talla: ${talla}`,
+        `Color: ${color}`,
+        'Cantidad: 1',
+        `Precio unitario: ${formatPrice(product.price)}`
+      ].join(' — ');
     })
     .filter(Boolean);
   const orderMessage = [
