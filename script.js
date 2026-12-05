@@ -793,6 +793,16 @@ function renderCart() {
       talla: '',
       color: ''
     };
+    const talla = String(product.talla ?? '').trim();
+    const color = String(product.color ?? '').trim();
+    const productAttributes = [
+      talla
+        ? `<span class="product-attribute"><span class="product-attribute-label">Talla:</span> ${escapeHtml(talla)}</span>`
+        : '',
+      color
+        ? `<span class="product-attribute"><span class="product-attribute-label">Color:</span> ${escapeHtml(color)}</span>`
+        : ''
+    ].filter(Boolean).join('');
     const price = Number.isFinite(product.price)
       ? formatPrice(product.price)
       : 'Precio no disponible';
@@ -808,6 +818,7 @@ function renderCart() {
       <article class="cart-item">
         <div>
           <h3>${escapeHtml(product.name)}</h3>
+          ${productAttributes ? `<div class="product-details"><div class="product-attributes">${productAttributes}</div></div>` : ''}
           <p>${price} · 1 unidad</p>
           ${availability}
         </div>
