@@ -1,3 +1,15 @@
-
-# Configuración local
+# Configuracion local
 .env
+
+# Configuraciones locales del entorno de desarrollo
+/.agents/
+/.claude/
+/.github/
+/.vscode/
+
+# Archivos locales y temporales
+/LEEME.txt
+/bash.exe.stackdump
+
+# Documentacion privada de trabajo
+/docs/
