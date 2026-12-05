@@ -750,13 +750,19 @@ function renderProducts() {
   catalogCount.textContent = `${visibleProducts.length} ${visibleProducts.length === 1 ? 'prenda' : 'prendas'}`;
 }
 
+function getNewProducts() {
+  return products.filter((product) => product.isNew).slice(0, 3);
+}
+
 function renderNewProducts() {
-  const newProducts = products.filter((product) => product.isNew).slice(0, 3);
-  renderGrid(newProductsGrid, newProducts, 'Pronto compartiremos nuevas prendas.');
+  renderGrid(newProductsGrid, getNewProducts(), 'Pronto compartiremos nuevas prendas.');
 }
 
 function renderFeaturedProducts() {
-  const featuredProducts = products.filter((product) => product.featured).slice(0, 3);
+  const newProductIds = new Set(getNewProducts().map((product) => product.id));
+  const featuredProducts = products
+    .filter((product) => product.featured && !newProductIds.has(product.id))
+    .slice(0, 3);
   renderGrid(featuredProductsGrid, featuredProducts, 'No hay prendas destacadas disponibles por el momento.');
 }
 
