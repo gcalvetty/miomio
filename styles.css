@@ -13,6 +13,7 @@
   --lavender: #e7e1eb;
   --butter: #eee5c8;
   --shadow: 0 16px 48px rgba(48, 46, 38, 0.06);
+  --radius-control: 4px;
   --content-width: 1280px;
   --serif: "Playfair Display", Georgia, serif;
   --sans: "DM Sans", "Segoe UI", sans-serif;
@@ -74,7 +75,7 @@ button {
 
 button:focus-visible,
 a:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--ink);
   outline-offset: 4px;
 }
 
@@ -130,7 +131,7 @@ a:focus-visible {
 
 .brand-copy small {
   margin-top: 4px;
-  color: var(--muted);
+  color: var(--ink-soft);
   font-size: 0.62rem;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -152,7 +153,11 @@ a:focus-visible {
 
 .main-nav a:hover,
 .footer-links a:hover {
-  color: var(--accent);
+  color: var(--ink);
+}
+
+.site-footer .footer-links a:hover {
+  color: var(--white);
 }
 
 .header-actions {
@@ -206,7 +211,7 @@ a:focus-visible {
   gap: 13px;
   padding: 12px 20px;
   border: 1px solid transparent;
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   font-size: 0.84rem;
   font-weight: 600;
   line-height: 1.25;
@@ -251,7 +256,7 @@ a:focus-visible {
   position: relative;
   overflow: hidden;
   padding: clamp(64px, 8vw, 112px) 0 clamp(58px, 7vw, 96px);
-  background: var(--paper);
+  background: var(--white);
 }
 
 .hero-layout {
@@ -270,7 +275,7 @@ a:focus-visible {
   align-items: center;
   gap: 10px;
   margin: 0 0 18px;
-  color: var(--accent);
+  color: var(--ink-soft);
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.16em;
@@ -343,12 +348,12 @@ figure {
 }
 
 .text-action:hover {
-  color: var(--accent);
+  color: var(--ink-soft);
 }
 
 .hero-note {
   margin: 42px 0 0;
-  color: var(--muted);
+  color: var(--ink-soft);
   font-size: 0.76rem;
   letter-spacing: 0.04em;
 }
@@ -387,7 +392,7 @@ figure {
   flex: 0 0 auto;
   place-items: center;
   background: var(--paper-deep);
-  color: var(--accent);
+  color: var(--ink-soft);
   font-family: var(--serif);
   font-size: 1.2rem;
 }
@@ -404,7 +409,7 @@ figure {
 
 .hero-image figcaption small {
   margin-top: 3px;
-  color: var(--muted);
+  color: var(--ink-soft);
   font-size: 0.7rem;
 }
 
@@ -482,7 +487,7 @@ figure {
 .section-intro {
   max-width: 390px;
   margin: 14px 0 0;
-  color: var(--muted);
+  color: var(--ink-soft);
   font-size: 0.92rem;
   line-height: 1.75;
 }
@@ -676,7 +681,7 @@ figure {
   display: grid;
   place-items: center;
   padding: 18px;
-  color: rgba(41, 43, 39, 0.55);
+  color: var(--ink-soft);
   font-size: 0.65rem;
   letter-spacing: 0.12em;
   text-align: center;
@@ -709,7 +714,7 @@ figure {
 
 .product-category {
   margin: 0 0 4px;
-  color: var(--muted);
+  color: var(--ink-soft);
   font-size: 0.68rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -727,7 +732,7 @@ figure {
 .product-description {
   min-height: 1.5em;
   margin: 5px 0 0;
-  color: var(--muted);
+  color: var(--ink-soft);
   font-size: 0.78rem;
   line-height: 1.5;
 }
@@ -790,7 +795,7 @@ figure {
   min-height: 42px;
   padding: 9px 14px;
   border: 1px solid var(--ink);
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   background: transparent;
   cursor: pointer;
   font-size: 0.76rem;
@@ -815,7 +820,7 @@ figure {
   margin: 0;
   padding: 28px;
   border: 1px solid var(--line);
-  color: var(--muted);
+  color: var(--ink-soft);
   text-align: center;
 }
 
@@ -841,7 +846,7 @@ figure {
 
 .filter-label {
   min-width: 76px;
-  color: var(--muted);
+  color: var(--ink-soft);
   font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.1em;
@@ -859,7 +864,7 @@ figure {
   min-height: 38px;
   padding: 8px 13px;
   border: 1px solid transparent;
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   background: transparent;
   color: var(--ink-soft);
   cursor: pointer;
@@ -882,7 +887,7 @@ figure {
 .catalog-count {
   min-height: 1.5em;
   margin: 0 0 16px;
-  color: var(--muted);
+  color: var(--ink-soft);
   font-size: 0.75rem;
 }
 
@@ -915,7 +920,7 @@ figure {
 
 .benefit-number {
   padding-top: 3px;
-  color: var(--accent);
+  color: var(--ink-soft);
   font-size: 0.69rem;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -932,7 +937,7 @@ figure {
 .benefits-list p,
 .step-card p {
   margin: 6px 0 0;
-  color: var(--muted);
+  color: var(--ink-soft);
   font-size: 0.84rem;
   line-height: 1.7;
 }
@@ -961,7 +966,7 @@ figure {
 .step-number {
   display: block;
   margin-bottom: 24px;
-  color: var(--accent);
+  color: var(--ink-soft);
   font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.12em;
@@ -996,7 +1001,7 @@ figure {
 }
 
 .contact-list p > span {
-  color: var(--muted);
+  color: var(--ink-soft);
   font-size: 0.68rem;
   font-weight: 600;
   letter-spacing: 0.1em;
@@ -1088,6 +1093,7 @@ figure {
   flex: 0 0 auto;
   place-items: center;
   border: 1px solid var(--line);
+  border-radius: var(--radius-control);
   background: transparent;
   cursor: pointer;
   font-size: 1.5rem;
@@ -1103,14 +1109,14 @@ figure {
 .cart-empty {
   margin: 0;
   padding-block: 24px;
-  color: var(--muted);
+  color: var(--ink-soft);
   text-align: center;
 }
 
 .checkout-notice {
   margin: 0 0 14px;
   padding: 10px 12px;
-  border-left: 3px solid var(--accent);
+  border-left: 3px solid var(--ink-soft);
   background: #f4f1ea;
   color: var(--ink);
   font-size: 0.8rem;
@@ -1135,7 +1141,7 @@ figure {
 
 .cart-item p {
   margin: 5px 0 0;
-  color: var(--muted);
+  color: var(--ink-soft);
   font-size: 0.78rem;
 }
 
@@ -1155,7 +1161,7 @@ figure {
   padding: 4px 0;
   border: 0;
   background: transparent;
-  color: var(--accent);
+  color: var(--ink-soft);
   cursor: pointer;
   font-size: 0.75rem;
   text-decoration: underline;
@@ -1172,7 +1178,7 @@ figure {
 }
 
 .cart-summary span {
-  color: var(--muted);
+  color: var(--ink-soft);
   font-size: 0.84rem;
 }
 
@@ -1330,6 +1336,7 @@ figure {
     grid-column: 2;
     grid-row: 1;
     border: 1px solid var(--line);
+    border-radius: var(--radius-control);
     background: transparent;
     cursor: pointer;
   }
