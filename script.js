@@ -135,6 +135,8 @@ let activeCategory = 'todos';
 let activeSizeFilter = 'todos';
 let products = [];
 let cart = loadCart();
+let catalogAvailabilityConfirmed = false;
+let removedCartProductIds = new Set();
 let messageTimer;
 let returnFocusTo;
 let catalogLoadInProgress = false;
@@ -165,7 +167,21 @@ function loadCart() {
     return storedCart.reduce((items, item) => {
       const id = Number(item.id);
       if (Number.isInteger(id) && id > 0 && !items.some((cartItem) => cartItem.id === id)) {
-        items.push({ id, quantity: 1 });
+        const snapshot = item.productSnapshot;
+        const productSnapshot = snapshot && typeof snapshot.name === 'string' && snapshot.name.trim()
+          ? {
+            name: snapshot.name.trim(),
+            category: typeof snapshot.category === 'string' ? snapshot.category : '',
+            price: typeof snapshot.price === 'number'
+              && Number.isFinite(snapshot.price)
+              && snapshot.price >= 0
+              ? snapshot.price
+              : null,
+            talla: typeof snapshot.talla === 'string' ? snapshot.talla : '',
+            color: typeof snapshot.color === 'string' ? snapshot.color : ''
+          }
+          : null;
+        items.push({ id, quantity: 1, productSnapshot });
       }
       return items;
     }, []);
@@ -439,6 +455,8 @@ async function loadProductsFromCsv() {
 
     if (!catalog.activeProductCount) {
       products = [];
+      catalogAvailabilityConfirmed = true;
+      reconcileCartWithCatalog(products);
       renderAllProducts();
       updateCartUI();
       setCatalogStatus('empty', 'El catálogo se cargó correctamente, pero no hay productos activos.', true);
@@ -446,6 +464,8 @@ async function loadProductsFromCsv() {
     }
 
     products = catalog.products;
+    catalogAvailabilityConfirmed = true;
+    reconcileCartWithCatalog(products);
     renderAllProducts();
     updateCartUI();
     if (catalog.invalidProductCount) {
@@ -458,6 +478,7 @@ async function loadProductsFromCsv() {
     }
   } catch (error) {
     console.warn('No se pudo actualizar el catálogo desde Google Sheets:', error.message);
+    catalogAvailabilityConfirmed = false;
     products = [...fallbackProducts];
     renderAllProducts();
     updateCartUI();
@@ -503,6 +524,47 @@ function getProductById(productId) {
   return products.find((product) => product.id === Number(productId));
 }
 
+function createCartProductSnapshot(product) {
+  return {
+    name: product.name,
+    category: product.category,
+    price: product.price,
+    talla: product.talla,
+    color: product.color
+  };
+}
+
+function reconcileCartWithCatalog(catalogProducts) {
+  const productsById = new Map(catalogProducts.map((product) => [product.id, product]));
+  removedCartProductIds = new Set();
+
+  cart.forEach((item) => {
+    const product = productsById.get(item.id);
+    if (!product) {
+      removedCartProductIds.add(item.id);
+      return;
+    }
+
+    item.productSnapshot = createCartProductSnapshot(product);
+  });
+  saveCart();
+}
+
+function isCartItemRemoved(item) {
+  return removedCartProductIds.has(item.id)
+    || (catalogAvailabilityConfirmed && !getProductById(item.id));
+}
+
+function getCartProduct(item) {
+  if (
+    (removedCartProductIds.has(item.id) || !catalogAvailabilityConfirmed)
+    && item.productSnapshot
+  ) {
+    return item.productSnapshot;
+  }
+  return getProductById(item.id) || item.productSnapshot;
+}
+
 function getCartItem(productId) {
   return cart.find((item) => item.id === Number(productId));
 }
@@ -523,7 +585,11 @@ function addToCart(productId) {
   }
 
   invalidateCheckoutValidation();
-  cart.push({ id: product.id, quantity: 1 });
+  cart.push({
+    id: product.id,
+    quantity: 1,
+    productSnapshot: createCartProductSnapshot(product)
+  });
   saveCart();
   updateCartUI();
   openCart();
@@ -532,6 +598,7 @@ function addToCart(productId) {
 
 function removeFromCart(productId) {
   invalidateCheckoutValidation();
+  removedCartProductIds.delete(Number(productId));
   cart = cart.filter((item) => item.id !== Number(productId));
   saveCart();
   updateCartUI();
@@ -543,18 +610,22 @@ function decreaseQuantity(productId) {
 
 function getCartSummary() {
   return cart.reduce((summary, item) => {
-    const product = getProductById(item.id);
-    if (!product) return summary;
     summary.totalItems += 1;
-    summary.totalPrice += product.price;
+    const product = getCartProduct(item);
+    if (!product || !Number.isFinite(product.price) || product.price < 0) {
+      summary.hasUnknownPrices = true;
+    } else {
+      summary.totalPrice += product.price;
+    }
     return summary;
-  }, { totalItems: 0, totalPrice: 0 });
+  }, { totalItems: 0, totalPrice: 0, hasUnknownPrices: false });
 }
 
 function hasUnavailableCartItems() {
   return cart.some((item) => {
-    const product = getProductById(item.id);
-    return product && product.stock === 0;
+    const product = getCartProduct(item);
+    return isCartItemRemoved(item)
+      || (product && product.stock === 0);
   });
 }
 
@@ -564,6 +635,7 @@ function isCheckoutValidationCurrent() {
     && !checkoutValidationInProgress
     && !catalogLoadInProgress
     && !checkoutValidationFailed
+    && !getCartSummary().hasUnknownPrices
     && !hasUnavailableCartItems();
 }
 
@@ -665,8 +737,12 @@ function renderAllProducts() {
 }
 
 function renderCart() {
-  const statusMessage = checkoutStatusMessage
-    ? `<p class="checkout-notice" role="status">${escapeHtml(checkoutStatusMessage)}</p>`
+  const { totalPrice, hasUnknownPrices } = getCartSummary();
+  const statusText = checkoutStatusMessage || (hasUnknownPrices
+    ? 'No se puede confirmar el total del pedido porque falta un precio válido. Retira los productos afectados y vuelve a verificar.'
+    : '');
+  const statusMessage = statusText
+    ? `<p class="checkout-notice" role="status">${escapeHtml(statusText)}</p>`
     : '';
 
   if (!cart.length) {
@@ -677,25 +753,36 @@ function renderCart() {
   }
 
   cartItems.innerHTML = `${statusMessage}${cart.map((item) => {
-    const product = getProductById(item.id);
-    if (!product) return '';
-    const availability = product.stock === 0
-      ? '<p class="product-stock out-of-stock" role="status">Agotado. Quítalo para continuar.</p>'
-      : '';
+    const product = getCartProduct(item) || {
+      name: `Producto ID ${item.id}`,
+      price: null,
+      talla: '',
+      color: ''
+    };
+    const price = Number.isFinite(product.price)
+      ? formatPrice(product.price)
+      : 'Precio no disponible';
+    const availability = isCartItemRemoved(item)
+      ? '<p class="product-stock out-of-stock" role="status">Ya no está disponible en el catálogo. Quítalo para continuar.</p>'
+      : !catalogAvailabilityConfirmed
+        ? '<p class="product-stock out-of-stock" role="status">No se pudo confirmar su disponibilidad. Quítalo o vuelve a verificar.</p>'
+        : product.stock === 0
+          ? '<p class="product-stock out-of-stock" role="status">Agotado. Quítalo para continuar.</p>'
+          : '';
 
     return `
       <article class="cart-item">
         <div>
           <h3>${escapeHtml(product.name)}</h3>
-          <p>${formatPrice(product.price)} · 1 unidad</p>
+          <p>${price} · 1 unidad</p>
           ${availability}
         </div>
         <div class="cart-controls">
-          <span>${formatPrice(product.price)}</span>
+          <span>${price}</span>
           <button
             type="button"
             class="remove-item"
-            data-product-id="${product.id}"
+            data-product-id="${item.id}"
             aria-label="Quitar ${escapeHtml(product.name)} del carrito"
           >Quitar</button>
         </div>
@@ -703,13 +790,21 @@ function renderCart() {
     `;
   }).join('')}`;
 
-  const { totalPrice } = getCartSummary();
-  cartTotal.textContent = formatPrice(totalPrice);
+  cartTotal.textContent = hasUnknownPrices ? 'No disponible' : formatPrice(totalPrice);
+
+  if (hasUnknownPrices) {
+    checkoutLink.href = '#';
+    return;
+  }
 
   const orderLines = cart
     .map((item) => {
-      const product = getProductById(item.id);
-      if (!product) return '';
+      const product = getCartProduct(item) || {
+        name: `Producto ID ${item.id}`,
+        price: null,
+        talla: '',
+        color: ''
+      };
 
       const talla = product.talla || 'No especificada';
       const color = product.color || 'No especificado';
@@ -718,10 +813,9 @@ function renderCart() {
         `Talla: ${talla}`,
         `Color: ${color}`,
         'Cantidad: 1',
-        `Precio unitario: ${formatPrice(product.price)}`
+        `Precio unitario: ${Number.isFinite(product.price) ? formatPrice(product.price) : 'No disponible'}`
       ].join(' — ');
-    })
-    .filter(Boolean);
+    });
   const orderMessage = [
     'Hola, quiero confirmar mi pedido:',
     ...orderLines,
@@ -752,13 +846,23 @@ async function validateCheckoutAvailability() {
 
   try {
     const catalog = await fetchCatalogProducts();
+    catalogAvailabilityConfirmed = true;
     const latestProductsById = new Map(catalog.products.map((product) => [product.id, product]));
     let unverifiedProductCount = 0;
+    let removedProductCount = 0;
 
     cart.forEach((item) => {
       const currentProduct = getProductById(item.id);
       const latestProduct = latestProductsById.get(item.id);
-      if (!currentProduct || !latestProduct) {
+      if (!latestProduct) {
+        removedCartProductIds.add(item.id);
+        removedProductCount += 1;
+        return;
+      }
+
+      removedCartProductIds.delete(item.id);
+      item.productSnapshot = createCartProductSnapshot(latestProduct);
+      if (!currentProduct) {
         unverifiedProductCount += 1;
         return;
       }
@@ -766,10 +870,17 @@ async function validateCheckoutAvailability() {
       Object.assign(currentProduct, latestProduct);
       if (latestProduct.stock === null) unverifiedProductCount += 1;
     });
+    saveCart();
 
     renderAllProducts();
 
-    if (unverifiedProductCount) {
+    if (getCartSummary().hasUnknownPrices) {
+      checkoutValidationFailed = true;
+      checkoutStatusMessage = 'No se puede confirmar el total del pedido porque falta un precio válido. Retira los productos afectados y vuelve a verificar.';
+    } else if (removedProductCount) {
+      checkoutValidationFailed = true;
+      checkoutStatusMessage = `${removedProductCount === 1 ? 'Hay un producto que ya no está disponible' : `Hay ${removedProductCount} productos que ya no están disponibles`} en el catálogo. Quítalo${removedProductCount === 1 ? '' : 's'} para continuar.`;
+    } else if (unverifiedProductCount) {
       checkoutValidationFailed = true;
       checkoutStatusMessage = 'No se pudo confirmar el stock de todos los productos. El pedido está bloqueado; actualiza el catálogo o retira los artículos no confirmados.';
     } else if (hasUnavailableCartItems()) {
@@ -803,7 +914,7 @@ function updateProductButtons() {
 }
 
 function updateCartUI() {
-  const { totalItems } = getCartSummary();
+  const { totalItems, hasUnknownPrices } = getCartSummary();
   const hasCartItems = cart.length > 0;
   const hasUnavailableItems = hasUnavailableCartItems();
   const isValidated = isCheckoutValidationCurrent();
@@ -830,11 +941,13 @@ function updateCartUI() {
       ? 'Verificando disponibilidad…'
       : isValidated
         ? 'Continuar a WhatsApp'
-        : hasUnavailableItems
-          ? 'Verificar disponibilidad otra vez'
-          : checkoutValidationFailed
-            ? 'Reintentar verificación'
-            : 'Verificar disponibilidad';
+        : hasUnknownPrices
+          ? 'Total no confirmado'
+          : hasUnavailableItems
+            ? 'Verificar disponibilidad otra vez'
+            : checkoutValidationFailed
+              ? 'Reintentar verificación'
+              : 'Verificar disponibilidad';
   buyButton.textContent = !hasCartItems
     ? 'Sin productos'
     : isVerifying
