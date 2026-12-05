@@ -19,6 +19,7 @@
     <script src="script.js" defer></script>
   </head>
   <body>
+    <a class="skip-link" href="#mainContent">Saltar al contenido principal</a>
     <header class="site-header">
       <div class="container header-shell">
         <a href="#inicio" class="brand" aria-label="Mío Mío, inicio">
@@ -69,7 +70,7 @@
               <circle cx="18" cy="20" r="1" />
             </svg>
             <span>Carrito</span>
-            <span class="cart-count" id="cartCount" aria-live="polite">0</span>
+            <span class="cart-count" id="cartCount">0</span>
           </button>
           <a
             class="button button-dark header-buy"
@@ -84,7 +85,7 @@
       </div>
     </header>
 
-    <main>
+    <main id="mainContent" tabindex="-1">
       <div class="catalog-status container" id="catalogStatus" data-state="loading" role="status" aria-live="polite">
         <p id="catalogStatusMessage">Consultando el catálogo…</p>
         <button class="button button-dark catalog-retry" id="retryCatalogButton" type="button" hidden>
@@ -188,7 +189,7 @@
             </div>
             <a class="text-action" href="#catalogo">Ver todo el catálogo <span aria-hidden="true">↗</span></a>
           </div>
-          <div id="newProductsGrid" class="product-grid" aria-live="polite">
+          <div id="newProductsGrid" class="product-grid">
             <p class="grid-message">Cargando novedades…</p>
           </div>
         </div>
@@ -203,7 +204,7 @@
             </div>
             <p class="section-intro">Descubre una selección de nuestra colección.</p>
           </div>
-          <div id="featuredProductsGrid" class="product-grid" aria-live="polite">
+          <div id="featuredProductsGrid" class="product-grid">
             <p class="grid-message">Cargando selección…</p>
           </div>
         </div>
@@ -219,8 +220,8 @@
 
           <div class="catalog-toolbar">
             <div class="filter-block">
-              <span class="filter-label">Colección</span>
-              <div class="filter-group" aria-label="Filtrar productos por categoría">
+              <span class="filter-label" id="categoryFilterLabel">Colección</span>
+              <div class="filter-group" role="group" aria-labelledby="categoryFilterLabel">
                 <button class="filter-btn active" type="button" data-category="todos" aria-pressed="true">Todo</button>
                 <button class="filter-btn" type="button" data-category="niñas" aria-pressed="false">Niñas</button>
                 <button class="filter-btn" type="button" data-category="niños" aria-pressed="false">Niños</button>
@@ -228,8 +229,8 @@
               </div>
             </div>
             <div class="filter-block">
-              <span class="filter-label">Talla</span>
-              <div class="filter-group size-filters" aria-label="Filtrar productos por talla">
+              <span class="filter-label" id="sizeFilterLabel">Talla</span>
+              <div class="filter-group size-filters" role="group" aria-labelledby="sizeFilterLabel">
                 <button class="size-btn active" type="button" data-size="todos" aria-pressed="true">Todas</button>
                 <button class="size-btn" type="button" data-size="1" aria-pressed="false">1</button>
                 <button class="size-btn" type="button" data-size="2-6" aria-pressed="false">2–6</button>
@@ -241,7 +242,7 @@
           </div>
 
           <p class="catalog-count" id="catalogCount" aria-live="polite"></p>
-          <div id="productGrid" class="product-grid catalog-grid" aria-live="polite">
+          <div id="productGrid" class="product-grid catalog-grid">
             <p class="grid-message">Cargando catálogo…</p>
           </div>
         </div>
@@ -344,7 +345,7 @@
           <span aria-hidden="true">×</span>
         </button>
       </div>
-      <div id="cartItems" class="cart-items" aria-live="polite">
+      <div id="cartItems" class="cart-items">
         <p class="cart-empty">Tu carrito está vacío.</p>
       </div>
       <div class="cart-summary">

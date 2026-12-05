@@ -72,6 +72,24 @@ a {
   text-decoration: none;
 }
 
+.skip-link {
+  position: fixed;
+  z-index: 100;
+  top: 12px;
+  left: 12px;
+  min-height: 45px;
+  display: inline-flex;
+  align-items: center;
+  padding: 10px 14px;
+  transform: translateY(calc(-100% - 16px));
+  background: var(--ink);
+  color: var(--white);
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+}
+
 img,
 iframe,
 svg {
@@ -164,6 +182,15 @@ a:focus-visible {
   transition: color 160ms ease;
 }
 
+.main-nav a,
+.footer-links a,
+.footer-bottom a,
+.contact-list a {
+  min-height: 45px;
+  display: inline-flex;
+  align-items: center;
+}
+
 .main-nav a:hover,
 .footer-links a:hover {
   color: var(--ink);
@@ -181,7 +208,8 @@ a:focus-visible {
 }
 
 .cart-button {
-  min-height: 42px;
+  min-width: 45px;
+  min-height: 45px;
   display: inline-flex;
   position: relative;
   align-items: center;
@@ -246,7 +274,7 @@ a:focus-visible {
 }
 
 .header-buy {
-  min-height: 42px;
+  min-height: 45px;
   padding: 10px 15px;
   font-size: 0.78rem;
 }
@@ -256,7 +284,7 @@ a:focus-visible {
   border-color: #dedbd3;
   background: #e8e6e0;
   box-shadow: none;
-  color: #77786f;
+  color: var(--ink-soft);
   cursor: not-allowed;
   opacity: 1;
 }
@@ -350,6 +378,7 @@ figure {
 .text-action {
   display: inline-flex;
   align-items: center;
+  min-height: 45px;
   gap: 8px;
   color: var(--ink);
   font-size: 0.84rem;
@@ -469,7 +498,7 @@ figure {
 
 .catalog-retry {
   flex: 0 0 auto;
-  min-height: 42px;
+  min-height: 45px;
 }
 
 .section-heading {
@@ -810,7 +839,7 @@ figure {
 }
 
 .add-cart-button {
-  min-height: 42px;
+  min-height: 45px;
   padding: 9px 14px;
   border: 1px solid var(--ink);
   border-radius: var(--radius-control);
@@ -879,7 +908,8 @@ figure {
 
 .filter-btn,
 .size-btn {
-  min-height: 38px;
+  min-width: 45px;
+  min-height: 45px;
   padding: 8px 13px;
   border: 1px solid transparent;
   border-radius: var(--radius-control);
@@ -1234,6 +1264,10 @@ figure {
   border-radius: 50%;
 }
 
+.site-footer .brand {
+  min-height: 45px;
+}
+
 .footer-brand p {
   max-width: 260px;
   margin: 14px 0 0;
@@ -1348,8 +1382,8 @@ figure {
   }
 
   .menu-toggle {
-    width: 42px;
-    height: 42px;
+    width: 45px;
+    height: 45px;
     display: grid;
     align-content: center;
     justify-items: center;
@@ -1470,7 +1504,7 @@ figure {
 
   .header-shell {
     min-height: 68px;
-    grid-template-columns: minmax(0, 1fr) 38px auto;
+    grid-template-columns: minmax(0, 1fr) 45px auto;
     gap: 7px;
   }
 
@@ -1492,8 +1526,8 @@ figure {
   }
 
   .menu-toggle {
-    width: 42px;
-    height: 42px;
+    width: 45px;
+    height: 45px;
   }
 
   .header-actions {
@@ -1501,7 +1535,7 @@ figure {
   }
 
   .cart-button {
-    min-height: 38px;
+    min-height: 45px;
     gap: 4px;
     padding: 6px 2px;
   }
@@ -1523,7 +1557,7 @@ figure {
 
   .header-buy {
     max-width: 112px;
-    min-height: 38px;
+    min-height: 45px;
     padding: 8px 8px;
     font-size: 0.68rem;
   }
@@ -1623,7 +1657,7 @@ figure {
 
   .add-cart-button {
     width: 100%;
-    min-height: 42px;
+    min-height: 45px;
     padding-inline: 6px;
     font-size: 0.7rem;
   }
@@ -1650,7 +1684,7 @@ figure {
 
   .filter-btn,
   .size-btn {
-    min-height: 44px;
+    min-height: 45px;
     padding: 7px 10px;
     font-size: 0.72rem;
   }
@@ -1725,7 +1759,7 @@ figure {
   }
 
   .header-shell {
-    grid-template-columns: minmax(0, 1fr) 42px auto;
+    grid-template-columns: minmax(0, 1fr) 45px auto;
     gap: 4px;
   }
 

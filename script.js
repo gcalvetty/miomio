@@ -626,11 +626,14 @@ function addToCart(productId) {
 }
 
 function removeFromCart(productId) {
+  const removedItem = getCartItem(productId);
+  const removedProductName = removedItem ? getCartProduct(removedItem)?.name : '';
   invalidateCheckoutValidation();
   removedCartProductIds.delete(Number(productId));
   cart = cart.filter((item) => item.id !== Number(productId));
   saveCart();
   updateCartUI();
+  announce(`${removedProductName || 'El producto'} se quitó del carrito.`);
 }
 
 function decreaseQuantity(productId) {
@@ -1190,13 +1193,18 @@ function setupEvents() {
     setMobileMenuOpen(menuToggle.getAttribute('aria-expanded') !== 'true');
   });
   mainNav.querySelectorAll('a').forEach((link) => {
-    link.addEventListener('click', () => setMobileMenuOpen(false));
+    link.addEventListener('click', () => {
+      setMobileMenuOpen(false);
+      if (mainNav.contains(document.activeElement)) menuToggle.focus();
+    });
   });
 
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape') {
       closeCart();
+      const menuWasOpen = menuToggle.getAttribute('aria-expanded') === 'true';
       setMobileMenuOpen(false);
+      if (menuWasOpen) menuToggle.focus();
     }
     if (event.key === 'Tab' && cartDrawer.classList.contains('cart-open')) {
       const focusable = [...cartDrawer.querySelectorAll('a[href]:not([aria-disabled="true"]), button:not(:disabled)')];
