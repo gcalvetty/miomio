@@ -19,12 +19,15 @@
     <script src="script.js" defer></script>
   </head>
   <body>
+    <a class="skip-link" href="#mainContent">Saltar al contenido principal</a>
     <header class="site-header">
       <div class="container header-shell">
         <a href="#inicio" class="brand" aria-label="Mío Mío, inicio">
           <img
             class="brand-logo"
-            src="assets/logo-mio-mio.png"
+            src="assets/logo-mio-mio-96.webp"
+            srcset="assets/logo-mio-mio-96.webp 96w"
+            sizes="48px"
             alt=""
             width="64"
             height="64"
@@ -69,12 +72,12 @@
               <circle cx="18" cy="20" r="1" />
             </svg>
             <span>Carrito</span>
-            <span class="cart-count" id="cartCount" aria-live="polite">0</span>
+            <span class="cart-count" id="cartCount">0</span>
           </button>
           <a
             class="button button-dark header-buy"
             id="buyButton"
-            href="https://wa.me/59162655363?text=Hola%20M%C3%ADo%20M%C3%ADo%20Kids%20Clothes%2C%20quiero%20consultar%20sus%20colecciones"
+            href="#"
             target="_blank"
             rel="noopener noreferrer"
             aria-disabled="true"
@@ -84,7 +87,14 @@
       </div>
     </header>
 
-    <main>
+    <main id="mainContent" tabindex="-1">
+      <div class="catalog-status container" id="catalogStatus" data-state="loading" role="status" aria-live="polite">
+        <p id="catalogStatusMessage">Consultando el catálogo…</p>
+        <button class="button button-dark catalog-retry" id="retryCatalogButton" type="button" hidden>
+          Reintentar
+        </button>
+      </div>
+
       <section class="hero" id="inicio">
         <div class="container hero-layout">
           <div class="hero-copy">
@@ -99,7 +109,7 @@
                 Explorar colección
                 <span aria-hidden="true">↗</span>
               </a>
-              <a class="text-action" href="https://wa.me/59162655363?text=Hola%20me%20gustar%C3%ADa%20recibir%20m%C3%A1s%20informaci%C3%B3n" target="_blank" rel="noopener noreferrer">
+              <a class="text-action" data-whatsapp-href="https://wa.me/59162655363?text=Hola%20me%20gustar%C3%ADa%20recibir%20m%C3%A1s%20informaci%C3%B3n" target="_blank" rel="noopener noreferrer">
                 Hablar con nosotros
               </a>
             </div>
@@ -108,10 +118,16 @@
 
           <figure class="hero-image">
             <img
-              src="assets/banner-mio-mio.png"
+              src="assets/banner-mio-mio-1024.webp"
+              srcset="assets/banner-mio-mio-480.webp 480w,
+                      assets/banner-mio-mio-768.webp 768w,
+                      assets/banner-mio-mio-1024.webp 1024w,
+                      assets/banner-mio-mio-1280.webp 1280w,
+                      assets/banner-mio-mio-1600.webp 1600w"
+              sizes="(max-width: 767px) 100vw, 50vw"
               alt="Interior de la tienda Mío Mío con prendas infantiles"
               width="1600"
-              height="900"
+              height="1200"
               fetchpriority="high"
               decoding="async"
             />
@@ -181,7 +197,7 @@
             </div>
             <a class="text-action" href="#catalogo">Ver todo el catálogo <span aria-hidden="true">↗</span></a>
           </div>
-          <div id="newProductsGrid" class="product-grid" aria-live="polite">
+          <div id="newProductsGrid" class="product-grid">
             <p class="grid-message">Cargando novedades…</p>
           </div>
         </div>
@@ -196,7 +212,7 @@
             </div>
             <p class="section-intro">Descubre una selección de nuestra colección.</p>
           </div>
-          <div id="featuredProductsGrid" class="product-grid" aria-live="polite">
+          <div id="featuredProductsGrid" class="product-grid">
             <p class="grid-message">Cargando selección…</p>
           </div>
         </div>
@@ -212,8 +228,8 @@
 
           <div class="catalog-toolbar">
             <div class="filter-block">
-              <span class="filter-label">Colección</span>
-              <div class="filter-group" aria-label="Filtrar productos por categoría">
+              <span class="filter-label" id="categoryFilterLabel">Colección</span>
+              <div class="filter-group" role="group" aria-labelledby="categoryFilterLabel">
                 <button class="filter-btn active" type="button" data-category="todos" aria-pressed="true">Todo</button>
                 <button class="filter-btn" type="button" data-category="niñas" aria-pressed="false">Niñas</button>
                 <button class="filter-btn" type="button" data-category="niños" aria-pressed="false">Niños</button>
@@ -221,18 +237,20 @@
               </div>
             </div>
             <div class="filter-block">
-              <span class="filter-label">Talla</span>
-              <div class="filter-group size-filters" aria-label="Filtrar productos por talla">
+              <span class="filter-label" id="sizeFilterLabel">Talla</span>
+              <div class="filter-group size-filters" role="group" aria-labelledby="sizeFilterLabel">
                 <button class="size-btn active" type="button" data-size="todos" aria-pressed="true">Todas</button>
+                <button class="size-btn" type="button" data-size="1" aria-pressed="false">1</button>
                 <button class="size-btn" type="button" data-size="2-6" aria-pressed="false">2–6</button>
                 <button class="size-btn" type="button" data-size="8-12" aria-pressed="false">8–12</button>
                 <button class="size-btn" type="button" data-size="14-16" aria-pressed="false">14–16</button>
+                <button class="size-btn" type="button" data-size="bebes" aria-pressed="false">Bebés</button>
               </div>
             </div>
           </div>
 
           <p class="catalog-count" id="catalogCount" aria-live="polite"></p>
-          <div id="productGrid" class="product-grid catalog-grid" aria-live="polite">
+          <div id="productGrid" class="product-grid catalog-grid">
             <p class="grid-message">Cargando catálogo…</p>
           </div>
         </div>
@@ -252,7 +270,7 @@
             </article>
             <article>
               <span class="benefit-number">02</span>
-              <div><h3>Encuentra tu talla</h3><p>Explora las tallas disponibles en cada prenda.</p></div>
+              <div><h3>Encuentra tu talla</h3><p>Consulta la talla y el color indicados en cada prenda.</p></div>
             </article>
             <article>
               <span class="benefit-number">03</span>
@@ -297,7 +315,7 @@
             <address class="contact-list">
               <p><span>Dirección</span><strong>Paul Gaugin entre Antonio Soto Mayor y Genaro Ibañez</strong></p>
               <p><span>Horario</span><strong>Lun - Dom · 9:00 - 19:00</strong></p>
-              <p><span>WhatsApp</span><strong><a href="https://wa.me/59162655363" target="_blank" rel="noopener noreferrer">+591 62655363</a></strong></p>
+              <p><span>WhatsApp</span><strong><a data-whatsapp-href="https://wa.me/59162655363" target="_blank" rel="noopener noreferrer">+591 62655363</a></strong></p>
               <p><span>Facebook</span><strong><a href="https://www.facebook.com/miomiokc" target="_blank" rel="noopener noreferrer">Mío Mío - Kids' Clothes</a></strong></p>
             </address>
             <a class="button button-dark" href="https://www.google.com/maps/search/?api=1&amp;query=-17.361673,-66.1838101" target="_blank" rel="noopener noreferrer">
@@ -323,6 +341,7 @@
       class="cart-drawer"
       id="cartDrawer"
       aria-hidden="true"
+      inert
       aria-labelledby="cartTitle"
       aria-modal="true"
       role="dialog"
@@ -334,7 +353,7 @@
           <span aria-hidden="true">×</span>
         </button>
       </div>
-      <div id="cartItems" class="cart-items" aria-live="polite">
+      <div id="cartItems" class="cart-items">
         <p class="cart-empty">Tu carrito está vacío.</p>
       </div>
       <div class="cart-summary">
@@ -344,7 +363,7 @@
       <a
         id="checkoutLink"
         class="button button-dark checkout-button"
-        href="https://wa.me/59162655363?text=Hola%20quiero%20hacer%20mi%20pedido%20de%20M%C3%ADo%20M%C3%ADo%20Kids%20Clothes."
+        href="#"
         target="_blank"
         rel="noopener noreferrer"
         aria-disabled="true"
@@ -356,14 +375,14 @@
       <div class="container footer-main">
         <div class="footer-brand">
           <a href="#inicio" class="brand" aria-label="Mío Mío, volver al inicio">
-            <img class="brand-logo" src="assets/logo-mio-mio.png" alt="" width="64" height="64" loading="lazy" />
+            <img class="brand-logo" src="assets/logo-mio-mio-96.webp" srcset="assets/logo-mio-mio-96.webp 96w" sizes="48px" alt="" width="64" height="64" loading="lazy" />
             <span class="brand-copy"><strong>Mío Mío</strong><small>Kids' Clothes</small></span>
           </a>
           <p>Moda infantil para niñas, niños y bebés.</p>
         </div>
         <div class="footer-links">
           <div><span class="footer-label">Explora</span><a href="#colecciones">Colecciones</a><a href="#novedades">Novedades</a><a href="#catalogo">Catálogo</a></div>
-          <div><span class="footer-label">Contacto</span><a href="https://wa.me/59162655363" target="_blank" rel="noopener noreferrer">WhatsApp</a><a href="https://www.facebook.com/miomiokc" target="_blank" rel="noopener noreferrer">Facebook</a><a href="#ubicacion">Ubicación</a></div>
+          <div><span class="footer-label">Contacto</span><a data-whatsapp-href="https://wa.me/59162655363" target="_blank" rel="noopener noreferrer">WhatsApp</a><a href="https://www.facebook.com/miomiokc" target="_blank" rel="noopener noreferrer">Facebook</a><a href="#ubicacion">Ubicación</a></div>
         </div>
       </div>
       <div class="container footer-bottom">
