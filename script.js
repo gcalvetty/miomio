@@ -825,11 +825,10 @@ function renderCart() {
         <div>
           <h3>${escapeHtml(product.name)}</h3>
           ${productAttributes ? `<div class="product-details"><div class="product-attributes">${productAttributes}</div></div>` : ''}
-          <p>${price} · 1 unidad</p>
+          <p>Precio unitario: ${price} · 1 unidad</p>
           ${availability}
         </div>
         <div class="cart-controls">
-          <span>${price}</span>
           <button
             type="button"
             class="remove-item"
@@ -1049,6 +1048,7 @@ function openCart() {
     : cartButton;
   cartBackdrop.hidden = false;
   requestAnimationFrame(() => cartBackdrop.classList.add('is-visible'));
+  cartDrawer.inert = false;
   cartDrawer.classList.add('cart-open');
   cartDrawer.setAttribute('aria-hidden', 'false');
   cartButton.setAttribute('aria-expanded', 'true');
@@ -1059,14 +1059,21 @@ function openCart() {
 function closeCart() {
   if (!cartDrawer.classList.contains('cart-open')) return;
   cartDrawer.classList.remove('cart-open');
-  cartDrawer.setAttribute('aria-hidden', 'true');
   cartButton.setAttribute('aria-expanded', 'false');
   cartBackdrop.classList.remove('is-visible');
   document.body.classList.remove('cart-open');
   window.setTimeout(() => {
     cartBackdrop.hidden = true;
   }, 210);
-  if (returnFocusTo instanceof HTMLElement) returnFocusTo.focus();
+  const focusTarget = returnFocusTo instanceof HTMLElement
+    && returnFocusTo.isConnected
+    && !cartDrawer.contains(returnFocusTo)
+    && !returnFocusTo.matches(':disabled')
+    ? returnFocusTo
+    : cartButton;
+  focusTarget.focus();
+  cartDrawer.inert = true;
+  cartDrawer.setAttribute('aria-hidden', 'true');
 }
 
 function handleCartAction(event) {
