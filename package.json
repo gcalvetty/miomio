@@ -1,0 +1,28 @@
+{
+  "name": "08---mio-mio-ia",
+  "version": "1.0.0",
+  "description": "Landing de comercio infantil en HTML, CSS y JavaScript nativos.",
+  "main": "script.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gcalvetty/miomio.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/gcalvetty/miomio/issues"
+  },
+  "homepage": "https://github.com/gcalvetty/miomio#readme",
+  "private": true,
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
+  }
+}

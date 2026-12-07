@@ -266,7 +266,7 @@ function safeImageUrl(value) {
 }
 
 
-function normalizeProduct(rawProduct) {
+function normalizeProduct(rawProduct, invalidProductReasons = []) {
   const id = Number(rawProduct.id || rawProduct.ID);
   const name = String(rawProduct.nombre || rawProduct.name || '').trim();
   const category = String(
@@ -275,11 +275,11 @@ function normalizeProduct(rawProduct) {
 
   const priceRaw = String(rawProduct.precio ?? rawProduct.price ?? '').trim();
 
-  const price = Number(
-    priceRaw
-      .replace(/[^\d,.-]/g, '')
-      .replace(',', '.')
-  );
+  const normalizedPrice = priceRaw
+    .replace(/[^\d,.-]/g, '')
+    .replace(',', '.');
+  const price = Number(normalizedPrice);
+  const priceIsValid = normalizedPrice !== '' && Number.isFinite(price) && price >= 0;
 
   const stockValue = String(rawProduct.stock ?? '').trim();
 
@@ -293,22 +293,25 @@ function normalizeProduct(rawProduct) {
   const talla = String(rawProduct.talla ?? '').trim();
   const color = String(rawProduct.color ?? '').trim();
 
+  const idIsValid = Number.isInteger(id) && id > 0;
+  const nameIsValid = Boolean(name);
+  const categoryIsValid = categories.includes(category);
+  const identifyingDataIsValid = idIsValid && nameIsValid && categoryIsValid;
   const productoValido =
-    Number.isInteger(id) &&
-    id > 0 &&
-    !!name &&
-    categories.includes(category) &&
-    Number.isFinite(price) &&
-    price >= 0;
+    identifyingDataIsValid && priceIsValid;
 
 
 
   if (!productoValido) {
+    invalidProductReasons.push({
+      id,
+      reason: identifyingDataIsValid && !priceIsValid ? 'invalid_price' : 'invalid_product_data'
+    });
     console.error('❌ PRODUCTO DESCARTADO:', {
-      idValido: Number.isInteger(id) && id > 0,
-      nombreValido: !!name,
-      categoriaValida: categories.includes(category),
-      precioValido: Number.isFinite(price) && price >= 0,
+      idValido: idIsValid,
+      nombreValido: nameIsValid,
+      categoriaValida: categoryIsValid,
+      precioValido: priceIsValid,
       id,
       name,
       category,
@@ -411,7 +414,8 @@ async function fetchCatalogProducts() {
 
   const rows = parseCsv(await response.text());
   const activeRows = rows.filter((row) => parseBoolean(row.activo));
-  const normalizedProducts = activeRows.map(normalizeProduct);
+  const invalidProductReasons = [];
+  const normalizedProducts = activeRows.map((row) => normalizeProduct(row, invalidProductReasons));
   const invalidProductCount = normalizedProducts.filter((product) => !product).length;
   const importedProducts = normalizedProducts.filter(Boolean);
   const uniqueProducts = importedProducts.filter((product, index, list) => (
@@ -419,13 +423,18 @@ async function fetchCatalogProducts() {
   ));
 
   if (activeRows.length && !uniqueProducts.length) {
-    throw new Error('El CSV contiene productos activos, pero ninguno tiene datos válidos.');
+    const error = new Error('El CSV contiene productos activos, pero ninguno tiene datos válidos.');
+    if (invalidProductReasons.some(({ reason }) => reason === 'invalid_price')) {
+      error.code = 'INVALID_PRODUCT_PRICE';
+    }
+    throw error;
   }
 
   return {
     products: uniqueProducts,
     activeProductCount: activeRows.length,
-    invalidProductCount
+    invalidProductCount,
+    invalidProductReasons
   };
 }
 
@@ -904,6 +913,11 @@ async function validateCheckoutAvailability() {
 
   try {
     const catalog = await fetchCatalogProducts();
+    if (catalog.invalidProductReasons.some(({ reason }) => reason === 'invalid_price')) {
+      const error = new Error('El catálogo contiene un producto activo con precio inválido.');
+      error.code = 'INVALID_PRODUCT_PRICE';
+      throw error;
+    }
     const latestProductsById = new Map(catalog.products.map((product) => [product.id, product]));
     let unverifiedProductCount = 0;
     let removedProductCount = 0;
@@ -950,6 +964,9 @@ async function validateCheckoutAvailability() {
   } catch (error) {
     checkoutValidationFailed = true;
     checkoutStatusMessage = 'No se pudo consultar el catálogo actualizado. Por seguridad, el pedido está bloqueado; inténtalo nuevamente cuando haya conexión.';
+    if (error.code === 'INVALID_PRODUCT_PRICE') {
+      checkoutStatusMessage = 'No podemos procesar tu pedido porque uno de los productos tiene un precio inválido. Por favor, vuelve a intentarlo más tarde o contáctanos.';
+    }
     console.warn('No se pudo verificar el stock antes del pedido:', error.message);
   } finally {
     checkoutValidationInProgress = false;
