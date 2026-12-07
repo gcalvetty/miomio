@@ -1,10 +1,14 @@
-﻿# Plan de pruebas del carrito
+﻿# Plan de pruebas E2E del carrito
 
-Pendiente de identificar selectores y estados reales de la interfaz.
+Estado: implementadas y aprobadas.
 
-- Agregar un producto disponible.
-- Impedir agregar productos duplicados.
-- Impedir agregar productos agotados.
-- Comprobar que cada producto tenga una unidad.
-- Quitar productos del carrito.
-- Comprobar persistencia del carrito.
+Escenarios cubiertos:
+
+1. Agregar un producto disponible.
+2. Impedir agregar productos duplicados.
+3. Impedir agregar productos sin stock.
+4. Mantener una sola unidad por producto.
+5. Eliminar productos del carrito.
+6. Conservar el carrito después de recargar la página.
+
+Las pruebas usan datos simulados para el catálogo. No modifican Google Sheets ni envían pedidos reales por WhatsApp.
