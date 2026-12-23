@@ -1,0 +1,21 @@
+﻿# Dependencias
+node_modules/
+
+# Wrangler (estado local, cache, tmp)
+.wrangler/
+
+# Salidas de build
+dist/
+
+# Logs y temporales
+*.log
+*.tmp
+.DS_Store
+
+# Secretos locales (permitir ejemplos)
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
