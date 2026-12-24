@@ -6,6 +6,11 @@ type HealthResponse = {
   application: string;
   environment: string;
   timestamp?: string;
+  database?: {
+    connected: boolean;
+    smokeRowFound: boolean;
+    coreSchemaReady?: boolean;
+  };
 };
 
 type ModuleInfo = {

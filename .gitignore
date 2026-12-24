@@ -10,6 +10,14 @@
 # Archivos locales y temporales
 /LEEME.txt
 /bash.exe.stackdump
+/debug.log
+/graphify-out/
+/test-results/
+/node_modules/
 
-# Documentacion privada de trabajo
+# Documentacion privada de trabajo (contexto interno y plan de trabajo)
 /docs/
+
+# Salidas locales de Wrangler no aptas para una entrega de codigo
+/crm/worker/dev-local.*.txt
+/crm/worker/.wrangler/
