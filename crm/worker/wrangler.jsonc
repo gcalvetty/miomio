@@ -16,6 +16,16 @@
       "migrations_dir": "../migrations"
     }
   ],
+  // R2 simulado en local (--local). No crear buckets remotos sin autorizacion.
+  "r2_buckets": [
+    {
+      "binding": "IMAGES",
+      "bucket_name": "mio-mio-crm-images-dev"
+    }
+  ],
+  "triggers": {
+    "crons": ["* * * * *"]
+  },
   "env": {
     "test": {
       "vars": {
@@ -28,6 +38,12 @@
           // ID local estable de test, distinto de dev (solo --local; no es ID de producción)
           "database_id": "00000000-0000-4000-8000-000000000001",
           "migrations_dir": "../migrations"
+        }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "IMAGES",
+          "bucket_name": "mio-mio-crm-images-test"
         }
       ]
     }

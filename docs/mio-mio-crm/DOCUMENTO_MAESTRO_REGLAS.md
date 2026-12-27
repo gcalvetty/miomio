@@ -1,0 +1,661 @@
+# Documento maestro de reglas --- MÍO MÍO CRM
+
+**Versión documental:** 1.0\
+**Fecha de consolidación:** 25 de diciembre de 2026\
+**Estado:** consolidación documental; no constituye evidencia de
+implementación.
+
+## 1. Propósito y alcance
+
+Este documento reúne el inventario de reglas 001--116, sus estados de
+aprobación conocidos y resúmenes de trabajo. Cuando el texto original no
+está recuperado, la descripción se identifica como resumen o
+reconstrucción, nunca como transcripción literal.
+
+MÍO MÍO CRM y MÍO MÍO Intelligence Lab son proyectos separados. La regla
+031 queda fuera del CRM.
+
+## 2. Convenciones
+
+-   **Aprobada explícitamente:** existe aprobación explícita recuperada.
+-   **Aprobada por delegación:** aprobación delegada registrada en el
+    historial.
+-   **Pendiente de confirmación:** aprobación no demostrada.
+-   **Propuesta:** no se considera requisito aprobado.
+-   **Conflicto documental:** registros incompatibles.
+-   **Contenido no recuperado/parcial:** el estado puede estar aprobado,
+    pero falta el texto original.
+-   **Excluida:** no pertenece al alcance del CRM.
+
+Una regla aprobada no demuestra que su control esté implementado. La
+verificación técnica requiere pruebas y evidencia.
+
+## 3. Inventario de reglas
+
+  -------------------------------------------------------------------------------------------
+  N.º               Regla / título disponible Resumen documental            Estado
+  ----------------- ------------------------- ----------------------------- -----------------
+  1                 Propietario del negocio   Define autoridad comercial,   Aprobada
+                                              propiedad y decisiones de     
+                                              negocio.                      
+
+  2                 Administrador general     Gestiona la operación         Aprobada
+                                              cotidiana dentro de permisos  
+                                              concedidos.                   
+
+  3                 Personal de ventas        Opera ventas y atención con   Aprobada
+                                              acceso limitado.              
+
+  4                 Administrador técnico /   Antecedente de gobierno       Aprobada;
+                    superadministrador        técnico; equivalencia exacta  conciliación de
+                                              con superadministrador        cargo pendiente
+                                              principal pendiente de        
+                                              cotejo.                       
+
+  5                 Cliente                   Accede únicamente a sus datos Aprobada
+                                              y funciones autorizadas.      
+
+  6                 Usuarios adicionales      Alta y uso de usuarios        Aprobada
+                                              adicionales con identidad y   
+                                              permisos propios.             
+
+  7                 Alta, baja y suspensión   Ciclo de vida de cuentas y    Aprobada
+                    de usuarios               revocación de acceso.         
+
+  8                 Seguridad de acceso de    Protección de cuentas         Aprobada
+                    administradores           administrativas y acceso      
+                                              privilegiado.                 
+
+  9                 Registro de actividad y   Trazabilidad de acciones y    Aprobada
+                    auditoría                 cambios relevantes.           
+
+  10                Protección de información Tratamiento limitado y        Aprobada
+                    y datos personales        protegido de información      
+                                              personal.                     
+
+  11                Gestión de incidentes     Registro, contención,         Aprobada
+                                              investigación y corrección de 
+                                              incidentes.                   
+
+  12                Continuidad operativa     Mantener o recuperar          Aprobada
+                                              operaciones ante              
+                                              interrupciones.               
+
+  13                Control de cambios        Cambios identificados,        Aprobada
+                                              evaluados, autorizados y      
+                                              trazables.                    
+
+  14                Protección contra errores Prevenir operaciones          Aprobada
+                    humanos                   accidentales y permitir       
+                                              correcciones controladas.     
+
+  15                Rendimiento y crecimiento Mantener rendimiento adecuado Aprobada
+                                              y capacidad de evolución.     
+
+  16                Experiencia de uso y      Interfaz clara, accesible y   Aprobada
+                    diseño                    coherente; tema claro/oscuro  
+                                              previsto.                     
+
+  17                Documentación y           Documentar reglas, manuales,  Aprobada
+                    replicabilidad            plantillas y conocimiento     
+                                              reproducible; separar motor   
+                                              común de configuración y      
+                                              datos.                        
+
+  18                Portabilidad y propiedad  Preservar control,            Aprobada
+                                              exportabilidad y portabilidad 
+                                              de datos y solución.          
+
+  19                IA como equipo            IA como apoyo de trabajo, con Aprobada
+                                              límites de autoridad y        
+                                              supervisión humana.           
+
+  20                Automatización            Automatizar tareas permitidas Aprobada
+                    inteligente               con validación, trazabilidad  
+                                              y control.                    
+
+  21                Análisis de datos         Análisis operativo con        Aprobada
+                                              definiciones y datos          
+                                              confiables.                   
+
+  22                Integraciones             Integraciones controladas,    Aprobada
+                                              desacopladas y con permisos   
+                                              mínimos.                      
+
+  23                Configuración y           Configuración adaptable sin   Aprobada
+                    personalización           alterar indebidamente el      
+                                              núcleo.                       
+
+  24                Plantillas y perfiles     Plantillas reutilizables y    Aprobada
+                                              perfiles configurables.       
+
+  25                Asistente inteligente     IA analiza y propone          Aprobada; cotejo
+                    para crear nuevos         plantilla/configuración;      histórico
+                    negocios                  validación y autorización     pendiente
+                                              humana antes de implementar.  
+
+  26                Licenciamiento y          Opciones de licenciamiento y  Aprobada
+                    comercialización          distribución; datos           
+                                              independientes por negocio;   
+                                              sin infraestructura comercial 
+                                              adicional hasta necesidad     
+                                              aprobada.                     
+
+  27                Soporte técnico y         Soporte documentado y gestión Aprobada
+                    atención a clientes de    de solicitudes.               
+                    plataforma                                              
+
+  28                Incorporación rápida de   Tema identificado; aprobación Pendiente de
+                    nuevos clientes           no corroborada.               confirmación
+                    (Onboarding)                                            
+
+  29                Calidad y certificación   Criterios de calidad,         Aprobada
+                                              validación y evidencias.      
+
+  30                Actualización y evolución Evolución controlada,         Aprobada
+                    continua                  compatible y documentada.     
+
+  31                Laboratorio IA y          Pertenece a MÍO MÍO           Excluida del CRM
+                    experimentación           Intelligence Lab, no al CRM.  
+
+  32                Gestión del conocimiento  Aparece como propuesta y como Conflicto
+                    y aprendizaje entre       aprobada en registros         documental
+                    proyectos                 distintos.                    
+
+  33                Independencia tecnológica Evitar dependencia            Aprobada
+                    y prevención de bloqueo   innecesaria y mantener        
+                    de proveedores            alternativas portables.       
+
+  34                Gestión de costos y       Priorizar opciones gratuitas  Aprobada
+                    sostenibilidad económica  y no asumir obligaciones      
+                                              económicas sin autorización.  
+
+  35                Supervisión, métricas y   Métricas y reportes con       Aprobada
+                    transparencia             definiciones y trazabilidad.  
+
+  36                Recuperación ante         Plan y capacidad de           Aprobada
+                    desastres                 recuperación ante pérdida o   
+                                              interrupción.                 
+
+  37                Gobierno y propiedad      Definir titularidad, control  Aprobada
+                    intelectual               y uso de activos              
+                                              intelectuales.                
+
+  38                Accesibilidad e inclusión Diseño y operación            Aprobada
+                                              accesibles.                   
+
+  39                Internacionalización y    Adaptación a idioma, moneda,  Aprobada
+                    adaptación regional       formatos y contexto regional. 
+
+  40                Planificación estratégica Evolución por etapas y        Aprobada
+                    y hoja de ruta            dependencias.                 
+
+  41                Evaluación de resultados  Propuesta sin aprobación      Propuesta
+                    y ROI                     demostrada.                   
+
+  42                Gestión de riesgos y      Identificación, evaluación,   Aprobada
+                    prevención de problemas   tratamiento y seguimiento de  
+                                              riesgos.                      
+
+  43                Gestión de procesos y     Procesos definidos,           Aprobada
+                    procedimientos operativos responsables y verificables.  
+
+  44                Gestión documental y      Organización, acceso,         Aprobada
+                    archivos empresariales    conservación y trazabilidad   
+                                              documental.                   
+
+  45                Comunicación y            Canales y coordinación        Aprobada
+                    colaboración interna      interna controlados.          
+
+  46                Gestión de proveedores y  Evaluación y seguimiento de   Aprobada
+                    compras                   proveedores y compras.        
+
+  47                Gestión de inventario y   Productos, cantidades,        Aprobada
+                    almacenes                 ubicaciones y movimientos.    
+
+  48                Gestión de precios,       Precios y condiciones         Aprobada
+                    tarifas y políticas       comerciales bajo autoridad    
+                    comerciales               autorizada.                   
+
+  49                Gestión de clientes y     Identidad y relación con      Aprobada
+                    relaciones comerciales    clientes conforme a           
+                                              privacidad.                   
+
+  50                Gestión de ventas,        Registro y seguimiento de     Aprobada
+                    pedidos y servicios       operaciones comerciales.      
+
+  51                Gestión financiera y      Información financiera        Aprobada
+                    contabilidad operativa    operativa; no sustituye       
+                                              validación contable/fiscal.   
+
+  52                Gestión de entregas,      Seguimiento y trazabilidad de Aprobada
+                    logística y distribución  entregas.                     
+
+  53                Gestión de marketing y    Propuesta sin aprobación      Propuesta
+                    campañas comerciales      demostrada.                   
+
+  54                Gestión de documentos     Documentos legales,           Aprobada
+                    legales y cumplimiento    obligaciones y cumplimiento   
+                    normativo                 aplicable.                    
+
+  55                Gestión de recursos       Personal, funciones y         Aprobada
+                    humanos y personal        registros laborales           
+                                              autorizados.                  
+
+  56                Gestión de activos,       Activos, equipos y            Aprobada
+                    equipos y mantenimiento   mantenimiento.                
+
+  57                Inteligencia de mercado y Título y aprobación explícita Aprobada;
+                    análisis de competencia   recuperados; desarrollo       contenido
+                                              detallado incompleto.         incompleto
+
+  58                Gestión de calidad y      Calidad del servicio y        Aprobada
+                    satisfacción del cliente  satisfacción.                 
+
+  59                Gestión de canales de     Canales y operación de        Aprobada
+                    venta y comercio          comercio electrónico.         
+                    electrónico                                             
+
+  60                Gestión de proyectos y    Planificación y seguimiento   Aprobada
+                    desarrollo de nuevas      de proyectos y cambios        
+                    funcionalidades           funcionales.                  
+
+  61                Gestión de conocimiento   Arquitectura, decisiones y    Aprobada
+                    técnico y arquitectura de conocimiento técnico          
+                    software                  documentados.                 
+
+  62                Gestión de pruebas,       Aparece como aprobada y como  Conflicto
+                    calidad y validación      propuesta en registros        documental
+                    continua                  distintos.                    
+
+  63                Gestión de versiones,     Título recuperado; aprobación Pendiente de
+                    lanzamientos y            no corroborada.               confirmación
+                    despliegues                                             
+
+  64                Gestión de configuración  Título recuperado; aprobación Pendiente de
+                    y parámetros del sistema  no corroborada.               confirmación
+
+  65                Gestión de APIs e         Título recuperado; aprobación Pendiente de
+                    interfaces de             no corroborada.               confirmación
+                    comunicación                                            
+
+  66                Importación/exportación   Validación, vista previa,     Aprobada
+                    CSV/JSON                  auditoría y permisos.         
+
+  67                Gestión de notificaciones Notificaciones operativas,    Aprobada por
+                    y alertas inteligentes    estados y alertas sin         delegación
+                                              duplicación.                  
+
+  68                Protección contra accesos Prevenir y detectar accesos   Aprobada por
+                    indebidos                 no autorizados.               delegación
+
+  69                Autenticación multifactor TOTP para roles               Aprobada
+                    (MFA)                     administrativos               explícitamente
+                                              privilegiados; códigos de     
+                                              recuperación de un solo uso   
+                                              protegidos.                   
+
+  70                Gestión y protección de   Sesiones con expiración,      Aprobada por
+                    sesiones                  control y revocación.         delegación
+
+  71                Autorización y control de Mínimo privilegio y           Aprobada por
+                    permisos                  autorización en servidor.     delegación
+
+  72                Recuperación de cuentas y Recuperación verificada,      Aprobada por
+                    acceso de emergencia      limitada y auditada.          delegación
+
+  73                Registro, supervisión y   Eventos de seguridad y        Aprobada por
+                    alertas                   alertas relevantes.           delegación
+
+  74                Política de conservación  Eventos críticos 24 meses;    Aprobada por
+                    y protección de auditoría accesos 12 meses;             delegación
+                                              permisos/configuración y      
+                                              recuperación 24 meses;        
+                                              investigaciones hasta         
+                                              cierre + 24 meses.            
+
+  75                Seguridad de dispositivos Protección de dispositivos y  Aprobada por
+                    y acceso al sistema       acceso administrativo.        delegación
+
+  76                Protección de datos y     Confidencialidad e integridad Aprobada por
+                    comunicaciones            en tránsito y uso.            delegación
+
+  77                Seguridad de archivos,    Acceso controlado y           Aprobada por
+                    documentos e imágenes     protección de archivos.       delegación
+
+  78                Protección contra ataques Defensas web y gestión de     Aprobada por
+                    web y vulnerabilidades    vulnerabilidades.             delegación
+
+  79                Seguridad de base de      Acceso mínimo, integridad y   Aprobada por
+                    datos y acceso a la       protección de datos.          delegación
+                    información                                             
+
+  80                Respaldo, restauración y  Copias diarias, 30 días,      Aprobada por
+                    continuidad               copia semanal independiente,  delegación
+                                              cifrado y pruebas; RPO 24 h / 
+                                              RTO 8 h.                      
+
+  81                Protección ante fallos y  Operaciones de resultado      Aprobada por
+                    disponibilidad del        incierto quedan pendientes de delegación
+                    servicio                  verificación, no se marcan    
+                                              como exitosas o fallidas sin  
+                                              comprobar.                    
+
+  82                Integridad y consistencia Idempotencia, concurrencia,   Aprobada por
+                    de operaciones            stock no negativo,            delegación
+                    comerciales               transacciones y correcciones  
+                                              auditables.                   
+
+  83                Protección de información Minimización, acceso,         Aprobada
+                    personal y privacidad     exportación, privacidad Club, explícitamente
+                                              consentimiento y límites de   
+                                              uso por IA/terceros.          
+
+  84                Uso seguro de IA e        IA                            Aprobada
+                    integraciones externas    analiza/recomienda/prepara;   explícitamente
+                                              backend y permisos            
+                                              autorizan/ejecutan; no eleva  
+                                              privilegios ni ejecuta        
+                                              operaciones sensibles         
+                                              autónomamente.                
+
+  85                Gestión de                Inventario, priorización,     Aprobada por
+                    vulnerabilidades,         actualización verificada,     delegación
+                    actualizaciones y         reversión y registro.         
+                    mantenimiento de                                        
+                    seguridad                                               
+
+  86                Gestión de incidentes de  Registro, contención,         Aprobada por
+                    seguridad                 investigación, recuperación y delegación
+                                              acciones correctivas.         
+
+  87                Seguridad física y        Protección de equipos,        Aprobada por
+                    protección del entorno    espacios, respaldos y         delegación
+                    operativo                 dispositivos.                 
+
+  88                Control de cambios y      Evaluación, pruebas,          Aprobada por
+                    configuración segura      autorización, reversión y     delegación
+                                              trazabilidad.                 
+
+  89                Gestión de accesos de     Accesos justificados,         Aprobada por
+                    terceros y proveedores    temporales, mínimos y         delegación
+                                              revocables.                   
+
+  90                Seguridad de              Canales oficiales, no         Aprobada
+                    comunicaciones y canales  compartir secretos, verificar explícitamente
+                    de intercambio            solicitudes sensibles y       
+                                              prevenir suplantación.        
+
+  91                Seguridad de información  Permisos, minimización,       Aprobada por
+                    exportada, descargada y   registro y protección de      delegación
+                    compartida                archivos.                     
+
+  92                Protección contra         Respaldos, prevención de      Aprobada por
+                    pérdida, fuga y           borrado, exportación          delegación
+                    destrucción de            controlada y recuperación.    
+                    información                                             
+
+  93                Seguridad de              Inventario, privilegios       Aprobada por
+                    infraestructura,          mínimos, evaluación de        delegación
+                    servidores y servicios    proveedores y no asumir       
+                    externos                  costos sin autorización.      
+
+  94                Seguridad de dominios,    Protección de cuentas, DNS,   Aprobada por
+                    DNS, certificados y       certificados y conexiones.    delegación
+                    conexiones HTTPS                                        
+
+  95                Seguridad de código       Repositorio protegido,        Aprobada por
+                    fuente y repositorios Git secretos fuera del código; no delegación
+                                              commit/push/merge/deploy sin  
+                                              autorización expresa.         
+
+  96                Separación y seguridad de Entornos y bases separados;   Aprobada por
+                    entornos de desarrollo,   datos ficticios; pruebas no   delegación
+                    pruebas y producción      acceden a producción.         
+
+  97                Seguridad de versiones,   Pruebas, backup, reversión,   Aprobada por
+                    compatibilidad y          autorización y registro antes delegación
+                    despliegues               de publicar.                  
+
+  98                Seguridad de dispositivos Identidad individual,         Aprobada
+                    móviles y acceso desde    sesiones, bloqueo,            explícitamente
+                    celulares                 dispositivos perdidos y       
+                                              auditoría.                    
+
+  99                Seguridad de operaciones  Identidad propia, mínimo      Aprobada
+                    automatizadas y tareas    privilegio, validación,       explícitamente
+                    programadas               idempotencia, alertas y       
+                                              detención segura.             
+
+  100               Título y contenido no     Aprobada por delegación; no   Aprobada por
+                    recuperados               reconstruir el contenido sin  delegación;
+                                              fuente.                       contenido no
+                                                                            recuperado
+
+  101               Título y contenido no     Aprobada por delegación; no   Aprobada por
+                    recuperados               reconstruir el contenido sin  delegación;
+                                              fuente.                       contenido no
+                                                                            recuperado
+
+  102               Título y contenido no     Aprobada por delegación; no   Aprobada por
+                    recuperados               reconstruir el contenido sin  delegación;
+                                              fuente.                       contenido no
+                                                                            recuperado
+
+  103               Seguridad de inventario,  Título recuperado; 12 puntos  Aprobada por
+                    productos y movimientos   de control constan en         delegación;
+                    de stock                  registro histórico; texto     contenido parcial
+                                              íntegro pendiente.            
+
+  104               Seguridad de clientes,    Título recuperado; 12 puntos  Aprobada por
+                    cuentas y datos           de control constan en         delegación;
+                    personales                registro histórico; texto     contenido parcial
+                                              íntegro pendiente.            
+
+  105               Título y contenido no     Aprobada por delegación; no   Aprobada por
+                    recuperados               reconstruir el contenido sin  delegación;
+                                              fuente.                       contenido no
+                                                                            recuperado
+
+  106               Seguridad de auditorías,  Título recuperado; 11 puntos  Aprobada por
+                    inspecciones y controles  de control constan en         delegación;
+                    internos                  registro histórico; texto     contenido parcial
+                                              íntegro pendiente.            
+
+  107               Cumplimiento normativo y  Privacidad, normativa         Aprobada por
+                    protección legal de la    aplicable, conservación,      delegación
+                    información               acceso, corrección,           
+                                              incidentes y terceros.        
+
+  108               Gobierno y revisión       Revisión de reglas,           Aprobada por
+                    periódica de seguridad    responsables, historial,      delegación
+                                              incidentes y controles.       
+
+  109               Continuidad del negocio y RPO 24 h y RTO 8 h;           Aprobada por
+                    recuperación ante         continuidad y recuperación    delegación
+                    desastres                 documentadas.                 
+
+  110               Protección de claves,     Custodia, mínimo acceso,      Aprobada por
+                    secretos y certificados   rotación, revocación y        delegación
+                                              protección de claves          
+                                              privadas.                     
+
+  111               Desarrollo seguro del     Validación de entradas,       Aprobada por
+                    software                  autorización servidor,        delegación
+                                              dependencias, seguridad web y 
+                                              revisión de código.           
+
+  112               Supervisión y detección   Registros, alertas, anomalías Aprobada por
+                    de amenazas               e investigación.              delegación
+
+  113               Conservación y            Plazos, autorización,         Aprobada por
+                    eliminación segura de     trazabilidad y protección de  delegación
+                    información               respaldos.                    
+
+  114               Comunicación y            Canales, responsables,        Aprobada por
+                    notificación de           información verificada y      delegación
+                    incidentes                obligaciones aplicables.      
+
+  115               Evaluación de seguridad   Autenticación, permisos,      Aprobada por
+                    antes de publicar         datos, vulnerabilidades,      delegación
+                                              pruebas, respaldo y           
+                                              autorización.                 
+
+  116               Revisión periódica de     Verificación de controles,    Aprobada por
+                    seguridad y controles     acciones correctivas,         delegación
+                                              responsables e historial.     
+  -------------------------------------------------------------------------------------------
+
+## 4. Decisiones comerciales y operativas consolidadas
+
+### Identidad y clientes
+
+-   CI obligatorio como identificador principal del CRM; nombre y
+    apellido obligatorios.
+-   Un teléfono obligatorio; teléfono secundario y correo opcionales.
+-   NIT es un dato fiscal separado, no sustituye al CI.
+-   Acceso del cliente por teléfono y OTP de WhatsApp, sin contraseña,
+    con expiración de sesión y bloqueo ante intentos fallidos.
+-   Vista básica de compras: fecha, número y total; además de tickets,
+    estado de MÍO MÍO CLUB y familia, conforme a permisos.
+
+### Ventas, pagos y reservas
+
+-   No se admiten cancelaciones solicitadas por el cliente.
+-   Productos seleccionados impagos se liberan como máximo a los 15
+    minutos; sin extensiones y con dos recordatorios.
+-   Pagos permitidos: efectivo y QR. No transferencias.
+-   QR verificado manualmente por administrador hasta que exista
+    integración expresamente autorizada.
+-   Reserva: anticipo mínimo del 60% del total y vigencia de 24 horas;
+    sin penalidad. Si no se completa, se convierte en cupón, no
+    efectivo, aplicable a producto de igual o mayor valor con diferencia
+    pagada; no aplica a compras.
+-   Cambios: producto igual o mayor con diferencia; el comprador paga el
+    segundo envío; un cambio por compra.
+-   Diferenciar abonos de pagos verificados. Recibos internos no son
+    facturas fiscales.
+
+### MÍO MÍO CLUB
+
+-   Sin tarjetas físicas; identificación por celular/enlace y QR
+    personal aleatorio con búsqueda manual.
+-   El cliente ve sus tickets, familiares autorizados y saldos; no ve
+    compras ni historial de gastos de otros miembros.
+-   Compartir tickets requiere autorización del miembro.
+-   Diez prendas en una sola compra generan un premio de una
+    prenda/peluche de hasta Bs 30.
+-   Compras de Bs 300 o más generan el premio inmediato y no generan
+    ticket por esa compra; se conservan tickets previos.
+-   No es una lotería.
+-   Inactividad: período de gracia equivalente al número de tickets en
+    meses, máximo tres meses; después, reducción mensual conforme a la
+    regla aprobada. Superadmin confirma ajustes.
+
+### Notificaciones
+
+-   Centro interno: nuevo, leído y archivado.
+-   Avisos operativos importantes permanecen hasta lectura.
+-   Notificaciones transaccionales por WhatsApp requieren
+    consentimiento.
+-   Promociones: máximo dos al mes y separación mínima de 14 días.
+
+## 5. Gobierno y seguridad
+
+-   Propietario: autoridad comercial y de propiedad.
+-   Superadministrador principal: máxima autoridad técnica de seguridad,
+    configuración y recuperación.
+-   Administrador general: operación cotidiana dentro de permisos.
+-   Ventas: permisos operativos limitados.
+-   Cliente: acceso a sus propios datos.
+-   MFA TOTP obligatoria para cuentas administrativas privilegiadas;
+    códigos de recuperación individuales, de un solo uso y protegidos.
+-   Respaldos: diarios, retención de 30 días y copia semanal
+    independiente, cifrados y sujetos a pruebas.
+-   Objetivos aprobados posteriormente: RPO 24 horas y RTO 8 horas.
+-   IA analiza, recomienda y prepara; backend y permisos autorizan y
+    ejecutan. La IA no eleva privilegios, confirma pagos, modifica
+    precios/saldos/tickets, borra datos ni contrata servicios
+    autónomamente.
+-   No usar datos reales para entrenamiento de IA o terceros sin
+    evaluación y aprobación.
+-   No contratar servicios, suscripciones ni asumir costos sin
+    autorización expresa.
+
+## 6. Arquitectura objetivo y límites
+
+-   D1 como base central futura del CRM, sujeto a la etapa y
+    autorización de implementación.
+-   R2 como destino previsto para fotografías, sin asumir que ya está
+    habilitado.
+-   Workers como backend previsto.
+-   Google Sheets conserva la autoridad inicial del catálogo hasta que
+    exista migración y corte aprobados.
+-   No mantener doble escritura permanente entre Sheets y D1.
+-   Tienda pública existente y CRM deben permanecer separados; no
+    reutilizar `app/` sin auditoría y decisión.
+-   Entornos de desarrollo, pruebas y producción separados; datos
+    ficticios en pruebas.
+-   La arquitectura prevista no equivale a recursos creados ni a
+    controles probados.
+
+## 7. Estados y asuntos históricos
+
+  -----------------------------------------------------------------------
+  Asunto                              Estado que debe conservarse
+  ----------------------------------- -----------------------------------
+  Regla 004                           Cotejar equivalencia histórica
+                                      entre administrador técnico y
+                                      superadministrador principal.
+
+  Regla 025                           Aprobación consolidada; conservar
+                                      nota de discrepancia histórica.
+
+  Regla 028                           Pendiente de confirmación.
+
+  Regla 031                           Excluida del CRM; pertenece a
+                                      Intelligence Lab.
+
+  Regla 032                           Conflicto entre propuesta y
+                                      aprobación.
+
+  Regla 041                           Propuesta.
+
+  Regla 053                           Propuesta.
+
+  Regla 057                           Aprobada; contenido detallado
+                                      incompleto.
+
+  Regla 062                           Conflicto entre propuesta y
+                                      aprobación.
+
+  Reglas 063--065                     Aprobación no corroborada.
+
+  Reglas 100--106                     Aprobadas por delegación; faltan
+                                      textos de 100--102 y 105; 103, 104
+                                      y 106 tienen títulos recuperados y
+                                      contenido parcial.
+
+  Reglas 109--116                     Aprobadas por delegación; resúmenes
+                                      recuperados, transcripciones
+                                      originales completas pendientes.
+  -----------------------------------------------------------------------
+
+## 8. Recuento del inventario
+
+-   107 aprobadas (explícitamente o por delegación).
+-   4 pendientes de confirmación: 028, 063, 064 y 065.
+-   2 conflictos: 032 y 062.
+-   2 propuestas: 041 y 053.
+-   1 excluida: 031.
+-   Total: 116.
+
+El recuento describe el estado documental, no el grado de
+implementación.
+
+## 9. Criterio de cierre
+
+El inventario queda consolidado como base de trabajo. No se declara
+recuperación íntegra de todos los textos originales. Los vacíos
+históricos permanecen visibles para evitar reconstrucciones presentadas
+falsamente como originales.

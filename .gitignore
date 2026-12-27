@@ -16,7 +16,15 @@
 /node_modules/
 
 # Documentacion privada de trabajo (contexto interno y plan de trabajo)
-/docs/
+/docs/*
+!/docs/mio-mio-crm/
+/docs/mio-mio-crm/*
+!/docs/mio-mio-crm/DOCUMENTO_MAESTRO_REGLAS.md
+!/docs/mio-mio-crm/GUIA_PARA_OPENCODE.md
+!/docs/mio-mio-crm/MATRIZ_DE_PERMISOS.md
+!/docs/mio-mio-crm/MATRIZ_DE_SEGURIDAD.md
+!/docs/mio-mio-crm/README.md
+!/docs/mio-mio-crm/REGISTRO_DE_DECISIONES.md
 
 # Salidas locales de Wrangler no aptas para una entrega de codigo
 /crm/worker/dev-local.*.txt
