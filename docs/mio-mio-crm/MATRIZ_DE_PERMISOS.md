@@ -1,11 +1,11 @@
 # Matriz de permisos --- MÍO MÍO CRM
 
-**Versión:** 1.4\
+**Versión:** 1.5\
 **Última actualización:** 29 de diciembre de 2026\
 **Estado:** matriz de gobierno documental. Los permisos del módulo de
-entregas ya están implementados técnicamente y verificados; los demás
-dominios requieren traducción a permisos técnicos antes de su
-implementación.
+entregas y del catálogo ya están implementados técnicamente y
+verificados; los demás dominios requieren traducción a permisos técnicos
+antes de su implementación.
 
 ## 1. Roles
 
@@ -265,3 +265,38 @@ permisos comerciales ni modifica D-31.
     independiente. Las decisiones pendientes que afectan el alcance
     granular (D-05, D-16, D-18, D-29, D-30) no se resolvieron por
     inferencia.
+
+## 9. RBAC técnico de E3 (Catálogo)
+
+**Actualización:** 29 de diciembre de 2026 (versión documental 1.5). E3 no
+creó códigos de permiso nuevos: reutiliza los permisos de catálogo de
+`0004_mvp_refinements.sql` y mantiene la matriz vigente.
+
+### 9.1 Permisos y acciones
+
+-   `products.read`: consulta de categorías, productos, detalle, imágenes
+    del catálogo (`GET /api/images/*` con prefijo `products/`),
+    movimientos y stock bajo (`GET /api/inventory/*`). Lo tienen `owner`,
+    `superadmin`, `admin_general` y `sales_staff`.
+-   `products.write`: alta y edición de productos, alta y edición de
+    variantes e imágenes. Lo tienen `owner`, `superadmin` y
+    `admin_general`; `sales_staff` no lo tiene (403 en escritura).
+-   `inventory.write`: movimiento manual de inventario
+    (`POST /api/variants/:id/movements`). Lo tienen `owner`, `superadmin`
+    y `admin_general`; `sales_staff` no lo tiene. E3 no agregó
+    movimientos ni descuentos automáticos de stock.
+-   Sin sesión, todas las rutas de catálogo e imágenes responden 401;
+    con sesión sin permiso responden 403 (y auditoría `authz.denied`).
+-   La edición de variante en la UI solo se muestra con `products.write`;
+    el ajuste de stock sigue condicionado a `inventory.write`.
+
+### 9.2 Evidencia
+
+-   Suite aislada `crm/tests/e3/catalog-e3.test.mjs` en D1 temporal:
+    27/27 PASS, 0 FAIL. Verifica la matriz de permisos de catálogo en base
+    (`owner`, `superadmin`, `admin_general`, `sales_staff`), 401 sin
+    sesión, 403 de `sales_staff` en alta/edición de productos, variantes e
+    imágenes, y acceso autenticado a imágenes.
+-   La evidencia es reportada por OpenCode y no constituye auditoría
+    independiente. D-05 (permisos granulares por acción/objeto) sigue
+    pendiente; no se amplió el alcance de permisos por inferencia.

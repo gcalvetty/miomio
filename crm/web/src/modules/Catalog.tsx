@@ -76,6 +76,11 @@ export default function Catalog({ can, notify }: ModuleProps) {
   const [variantError, setVariantError] = useState("");
   const [variantSaving, setVariantSaving] = useState(false);
 
+  const [variantEditId, setVariantEditId] = useState<string | null>(null);
+  const [variantEditForm, setVariantEditForm] = useState({ size_label: "", color: "", min_stock: "", active: true });
+  const [variantEditError, setVariantEditError] = useState("");
+  const [variantEditSaving, setVariantEditSaving] = useState(false);
+
   const [stockVariantId, setStockVariantId] = useState<string | null>(null);
   const [stockForm, setStockForm] = useState<StockForm>({ movement_type: "IN", quantity: "", reason: "" });
   const [stockError, setStockError] = useState("");
@@ -281,6 +286,43 @@ export default function Catalog({ can, notify }: ModuleProps) {
     }
   }
 
+  async function handleEditVariant(e: FormEvent, variantId: string) {
+    e.preventDefault();
+    setVariantEditSaving(true);
+    setVariantEditError("");
+    try {
+      await api(`/api/variants/${variantId}`, {
+        method: "PATCH",
+        body: {
+          size_label: variantEditForm.size_label || null,
+          color: variantEditForm.color,
+          min_stock: Number(variantEditForm.min_stock || 0),
+          active: variantEditForm.active,
+        },
+      });
+      setVariantEditId(null);
+      notify("Variante actualizada.");
+      reloadDetail();
+      reload();
+    } catch (err) {
+      setVariantEditError(errorMessage(err));
+    } finally {
+      setVariantEditSaving(false);
+    }
+  }
+
+  function openVariantEdit(v: Variant) {
+    setVariantEditId(v.id);
+    setVariantEditForm({
+      size_label: v.size_label ?? "",
+      color: v.color ?? "",
+      min_stock: String(v.min_stock),
+      active: Boolean(v.active),
+    });
+    setVariantEditError("");
+    setStockVariantId(null);
+  }
+
   async function handleStock(e: FormEvent, variantId: string) {
     e.preventDefault();
     setStockSaving(true);
@@ -361,7 +403,7 @@ export default function Catalog({ can, notify }: ModuleProps) {
           lead={product ? `${product.category_name ?? "—"} · ${formatMoney(product.price_bob)}${product.cost_bob !== null ? ` · Costo ${formatMoney(product.cost_bob)}` : ""}` : undefined}
           actions={
             <>
-              <button type="button" className="btn btn--ghost" onClick={() => { setSelectedId(null); setDetail(null); setEditMode(false); setStockVariantId(null); setImageError(""); }}>
+              <button type="button" className="btn btn--ghost" onClick={() => { setSelectedId(null); setDetail(null); setEditMode(false); setStockVariantId(null); setVariantEditId(null); setImageError(""); }}>
                 <Icon name="back" size={16} /> Volver al catálogo
               </button>
               {canProductsWrite && product && !editMode && (
@@ -469,8 +511,13 @@ export default function Catalog({ can, notify }: ModuleProps) {
                               </td>
                               <td>{v.min_stock}</td>
                               <td className="cell-actions">
+                                {canProductsWrite && (
+                                  <button type="button" className="btn btn--small btn--ghost" onClick={() => openVariantEdit(v)}>
+                                    Editar variante
+                                  </button>
+                                )}
                                 {canInventoryWrite && (
-                                  <button type="button" className="btn btn--small btn--ghost" onClick={() => { setStockVariantId(stockVariantId === v.id ? null : v.id); setStockForm({ movement_type: "IN", quantity: "", reason: "" }); setStockError(""); }}>
+                                  <button type="button" className="btn btn--small btn--ghost" onClick={() => { setVariantEditId(null); setStockVariantId(stockVariantId === v.id ? null : v.id); setStockForm({ movement_type: "IN", quantity: "", reason: "" }); setStockError(""); }}>
                                     Ajustar stock
                                   </button>
                                 )}
@@ -480,6 +527,36 @@ export default function Catalog({ can, notify }: ModuleProps) {
                         </tbody>
                       </table>
                     </div>
+                  )}
+
+                  {variantEditId && canProductsWrite && (
+                    <form className="form form--boxed" onSubmit={(e) => handleEditVariant(e, variantEditId)}>
+                      <p className="form__title">Editar variante</p>
+                      <p className="form__subtitle">El stock disponible no se edita aquí; se gestiona con movimientos de inventario.</p>
+                      <div className="form-grid form-grid--4">
+                        <label className="field">
+                          <span className="field__label">Talla</span>
+                          {product.category_code === "peluches" ? (
+                            <input className="input" value={variantEditForm.size_label} onChange={(e) => setVariantEditForm({ ...variantEditForm, size_label: e.target.value })} placeholder="Ej: 30 cm" />
+                          ) : (
+                            <select className="select" value={variantEditForm.size_label} onChange={(e) => setVariantEditForm({ ...variantEditForm, size_label: e.target.value })}>
+                              {SIZE_OPTIONS.map((s) => <option key={s} value={s}>{s || "Sin talla"}</option>)}
+                            </select>
+                          )}
+                        </label>
+                        <label className="field"><span className="field__label">Color</span><input className="input" value={variantEditForm.color} onChange={(e) => setVariantEditForm({ ...variantEditForm, color: e.target.value })} /></label>
+                        <label className="field"><span className="field__label">Stock mínimo</span><input className="input" type="number" min={0} step={1} value={variantEditForm.min_stock} onChange={(e) => setVariantEditForm({ ...variantEditForm, min_stock: e.target.value })} /></label>
+                        <label className="checkbox-field">
+                          <input type="checkbox" checked={variantEditForm.active} onChange={(e) => setVariantEditForm({ ...variantEditForm, active: e.target.checked })} />
+                          <span>Variante activa</span>
+                        </label>
+                      </div>
+                      <FormError message={variantEditError} />
+                      <div className="form-actions">
+                        <button type="submit" className="btn btn--primary" disabled={variantEditSaving}>{variantEditSaving ? "Guardando..." : "Guardar variante"}</button>
+                        <button type="button" className="btn btn--ghost" onClick={() => { setVariantEditId(null); setVariantEditError(""); }}>Cancelar</button>
+                      </div>
+                    </form>
                   )}
 
                   {stockVariantId && canInventoryWrite && (
