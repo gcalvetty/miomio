@@ -1,11 +1,12 @@
 # Matriz de seguridad --- MÍO MÍO CRM
 
-**Versión:** 1.4\
+**Versión:** 1.5\
 **Última actualización:** 29 de diciembre de 2026\
 **Alcance:** reglas 067--116.\
 **Estado:** matriz documental; no acredita auditoría independiente ni
 implementación en producción. La sección 5 incorpora controles,
-implementación verificada y evidencia reportada del módulo de entregas.
+implementación verificada y evidencia reportada del módulo de entregas;
+la sección 7 incorpora los controles de E3 (Catálogo).
 
 ## 1. Criterios
 
@@ -405,3 +406,65 @@ consultó ni modificó el estado remoto.
     pago. No hubo despliegue ni verificación remota. Estas pruebas no
     sustituyen la restauración de respaldo en entorno aislado ni la
     revisión de dependencias/vulnerabilidades de toda la solución.
+
+## 7. Controles de E3 --- Catálogo
+
+**Actualización:** 29 de diciembre de 2026 (versión documental 1.5).
+Documenta controles implementados y evidencia reportada por OpenCode; no
+constituye auditoría independiente ni autoriza producción.
+
+### 7.1 Controles implementados
+
+-   Denegar por defecto y mínimo privilegio: todas las rutas de catálogo
+    exigen sesión administrativa (`requireAuth`); cada endpoint exige
+    `products.read`, `products.write` o `inventory.write` según la acción.
+    `GET /api/images/*` exige autenticación y `products.read`, valida que
+    la clave pertenezca al prefijo `products/<id>/<archivo>.<ext>` y
+    rechaza traversal o claves ajenas con 404.
+-   Integridad y validación en servidor: categoría activa, nombre, precio
+    y costo enteros no negativos; tallas permitidas para ropa y talla
+    libre para peluches; `variant_code` normalizado y único por producto;
+    SKU único; variantes duplicadas en una solicitud rechazadas con 409;
+    alta de producto y variantes en un lote D1 atómico; conflicto 409 en
+    concurrencia; cambio de categoría bloqueado si alguna variante
+    existente tiene talla incompatible.
+-   Edición controlada de variantes: solo talla, color, `variant_code`,
+    stock mínimo y activo; `stock_qty` y `product_id` se rechazan con 400.
+    Las operaciones de catálogo no alteran stock ni crean movimientos de
+    inventario.
+-   Imágenes: alta por URL solo con esquemas `http(s)` o rutas internas
+    `/api/images/products/...`; carga multipart limitada a tipos
+    JPEG/PNG/WebP/GIF y 5 MB en R2 local; auditoría del alta.
+-   Auditoría (regla 073): `product.create`, `product.update`,
+    `variant.create`, `variant.update` y `product.image_add` registran
+    actor y valores antes/después relevantes; la auditoría existente
+    mantiene redacción de secretos y append-only.
+-   Límites respetados: sin movimientos de inventario nuevos, sin
+    descuentos automáticos de stock, sin sincronización con la tienda,
+    sin importación/exportación CSV/JSON y sin tocar datos reales,
+    Google Sheets real, tienda pública ni D1 persistentes.
+
+### 7.2 Evidencia y límites
+
+-   Suite aislada `crm/tests/e3/catalog-e3.test.mjs` (D1 temporal con
+    `--persist-to`, datos ficticios, sin tocar bases persistentes):
+    27/27 PASS, 0 FAIL. Cubre acceso/RBAC, validaciones, atomicidad,
+    duplicados y concurrencia, edición y auditoría, variantes, imágenes,
+    integridad SQLite/llaves foráneas y migraciones `0001`–`0007`.
+-   `npm run build` y `npm run lint` en `crm/web`: PASS;
+    `wrangler deploy --dry-run` en `crm/worker`: PASS;
+    `git diff --check`: sin errores; sin dependencias nuevas ni secretos
+    reales. Log en
+    `C:\Users\gcalv\AppData\Local\Temp\opencode\e3-catalog-test-run2.log`.
+-   E3 no agrega migración; las pruebas solo usaron D1 temporales
+    aisladas. No hubo despliegue ni verificación remota.
+-   Bloqueos: D-03 impide implementar importación/exportación CSV/JSON,
+    validación/preview de importación, deduplicación e idempotencia de
+    importación por faltar columnas obligatorias, identificadores,
+    mapeos y reglas de duplicados; D-01 mantiene a Sheets como autoridad
+    inicial; D-02 mantiene pendiente la integración con la tienda.
+-   Pendientes vigentes: D-05, D-16, D-18, D-29 y D-30; reglas 028 y
+    063–065 pendientes; 032 y 062 en conflicto; 004 con cotejo pendiente.
+    Estas pruebas no sustituyen auditoría independiente, restauración de
+    respaldo en entorno aislado ni revisión de dependencias de toda la
+    solución.

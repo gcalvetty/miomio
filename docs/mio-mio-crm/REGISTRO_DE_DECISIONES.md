@@ -1,6 +1,6 @@
 # Registro de decisiones --- MÍO MÍO CRM
 
-**Versión:** 1.4\
+**Versión:** 1.5\
 **Última actualización:** 29 de diciembre de 2026\
 **Base:** decisiones recuperadas del historial y Plan Maestro V1.4.1.\
 **Regla:** una decisión antigua pendiente puede quedar resuelta por una
@@ -198,6 +198,11 @@ documento anterior.
     D1 local de desarrollo, aplicar `0005` y `0006` exclusivamente allí
     y actualizar los seis documentos. Sin producción, despliegue, Git ni
     gastos.
+-   E3 (Catálogo, 29 de diciembre de 2026): autorización específica del
+    usuario dentro de su alcance controlado, incluidos commit, push y
+    merge en `main`, documentación y pruebas en D1 temporal aislada. Sin
+    producción, despliegue, tienda pública, Google Sheets real,
+    movimientos de inventario, datos reales ni gastos.
 -   La aprobación delegada de reglas técnicas no autoriza gastos,
     contratos, cambios comerciales, migraciones, Git ni producción.
 
@@ -359,3 +364,57 @@ lectura al 28 de diciembre de 2026):**
     PASS, 0 FAIL; `npm run build` y `npm run lint` en `crm/web` PASS;
     `wrangler deploy --dry-run` en `crm/worker` PASS; `git diff --check`
     sin errores; revisión de secretos sin credenciales reales.
+
+## 9. E3 --- Catálogo (autorización, bloqueos y evidencia)
+
+**Actualización:** 29 de diciembre de 2026 (versión documental 1.5).
+
+-   Autorización: E3 fue autorizada expresamente dentro de su alcance
+    controlado, incluidos `git add`, commit, push y merge en `main`,
+    documentación y pruebas en D1 temporal aislada. Sin despliegue ni
+    producción, sin tocar la tienda pública ni Google Sheets real, sin
+    movimientos de inventario, sin datos comerciales reales y sin
+    dependencias o servicios con facturación.
+-   Decisiones rectoras: D-01, D-02 y D-03 no se modificaron ni se
+    resolvieron por inferencia. D-01 mantiene a Google Sheets como
+    autoridad inicial del catálogo; D-02 mantiene pendiente la integración
+    con la tienda; D-03 mantiene incompleto el contrato definitivo CSV.
+-   Definición concreta que falta para desbloquear importación/exportación
+    CSV/JSON (regla 066 aprobada): (1) columnas obligatorias y opcionales
+    con nombres y tipos exactos para producto, variante y categoría;
+    (2) identificadores estables y claves externas (SKU, `variant_code`,
+    ID interno y relación con Sheets/tienda); (3) mapeos y
+    transformaciones de campos (códigos de categoría, tallas, precio,
+    costo, color, descripción, URLs de imagen y agrupación
+    producto-variantes); (4) regla de resolución de duplicados (clave de
+    duplicado, acción skip/update/merge/reject, precedencia y conflictos);
+    y (5) formato de archivo, codificación, delimitadores, límites y flujo
+    de vista previa/confirmación y responsable de aprobar la importación.
+    No se inventaron columnas, identificadores, mapeos ni reglas de
+    duplicados; `/api/imports` no se implementó (404 verificado).
+    Tampoco se implementó exportación definitiva por depender del mismo
+    contrato.
+-   Diseño técnico implementado: acceso por permisos `products.read`,
+    `products.write` e `inventory.write`; imágenes solo autenticadas y
+    bajo prefijo `products/`; validación de categoría, nombre, precio,
+    costo y tallas; SKU y `variant_code` únicos; alta atómica de producto y
+    variantes en lote D1 con conflicto 409 (incluida concurrencia);
+    edición de producto con verificación de compatibilidad de tallas al
+    cambiar de categoría; edición de variante con rechazo explícito de
+    `stock_qty`/`product_id`; validación de URL de imagen; auditoría
+    antes/después en altas y modificaciones; edición de variante en UI
+    según `products.write`. Sin cambios de esquema ni migración nueva.
+-   Decisiones y pendientes vigentes: D-05 (permisos granulares), D-16,
+    D-18, D-29 y D-30; reglas 028 y 063–065 pendientes; 032 y 062 en
+    conflicto documental; 004 con cotejo pendiente. No se resolvió ningún
+    pendiente por inferencia.
+-   Migraciones: E3 no agrega migración; se mantiene `0001`–`0007`. Las
+    pruebas solo aplicaron migraciones en D1 temporales aisladas; no se
+    modificaron la D1 persistente de desarrollo (`0001`–`0006`) ni la de
+    pruebas (`0001`–`0002`). No se consultó ni tocó producción.
+-   Evidencia reportada (no auditoría independiente): suite
+    `crm/tests/e3/catalog-e3.test.mjs` en D1 temporal aislada, 27/27
+    PASS, 0 FAIL; `npm run build` y `npm run lint` en `crm/web` PASS;
+    `wrangler deploy --dry-run` en `crm/worker` PASS; `git diff --check`
+    sin errores; sin dependencias nuevas ni credenciales reales. Log en
+    `C:\Users\gcalv\AppData\Local\Temp\opencode\e3-catalog-test-run2.log`.

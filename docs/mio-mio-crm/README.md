@@ -1,11 +1,12 @@
 # Paquete documental MÍO MÍO CRM
 
-**Versión documental:** 1.4\
+**Versión documental:** 1.5\
 **Última actualización:** 29 de diciembre de 2026\
 **Estado:** documentación reconstruida y conciliada con la evidencia
 disponible. No representa auditoría independiente ni autorización de
-despliegue. La versión 1.4 incorpora el estado y la evidencia de E2
-(Seguridad y Acceso).
+despliegue. La versión 1.4 incorporó el estado y la evidencia de E2
+(Seguridad y Acceso); la 1.5 agrega el estado y la evidencia de E3
+(Catálogo) y explicita los bloqueos de D-01, D-02 y D-03.
 
 ## Artefactos
 
@@ -123,6 +124,90 @@ facturación y sin credenciales reales.
   plazos de retención de auditoría no están automatizados. La prueba de
   E2 reportada por OpenCode no constituye auditoría independiente.
 
+## Estado de E3 --- Catálogo (29/12/2026)
+
+E3 fue autorizada dentro de su alcance controlado (incluido commit, push
+y merge en `main`) sin desplegar a producción, sin tocar la tienda
+pública ni Google Sheets real, y sin modificar stock ni movimientos de
+inventario.
+
+- Reglas tomadas como referencia (aprobadas): 047 (gestión de inventario
+  y almacenes), 048 (gestión de precios, tarifas y políticas comerciales)
+  y 066 (importación/exportación CSV/JSON: validación, vista previa,
+  auditoría y permisos). E3 respetó el límite de 047 de no agregar
+  movimientos de inventario, mantuvo los campos de precio/costo existentes
+  conforme a 048 y no implementó importación/exportación de 066 por el
+  bloqueo de D-03. Decisiones rectoras: D-01, D-02 y D-03.
+- Implementado en backend (`crm/worker/src/catalog.ts`):
+  - Endurecimiento de acceso: `GET /api/images/*` exige autenticación y
+    `products.read`, y solo sirve claves bajo el prefijo `products/`;
+    `GET /api/categories` exige `products.read`; el resto de rutas de
+    catálogo mantiene `requireAuth` y permisos `products.read`,
+    `products.write` o `inventory.write` según la acción.
+  - Validación y creación atómica: categoría activa, nombre, precio y
+    costo; validación de tallas (lista permitida para ropa; talla libre
+    para peluches); variantes normalizadas y con código único por
+    producto; SKU único; rechazo de variantes duplicadas dentro de la
+    solicitud; inserción de producto y variantes en un solo lote D1 y
+    conflicto 409 ante unicidad (incluidas altas concurrentes).
+  - Edición controlada: `PATCH /api/products/:id` valida SKU único,
+    estado, precio, costo y categoría; un cambio de categoría verifica que
+    las variantes existentes sean compatibles antes de modificar; audita
+    antes/después con campos modificados. `PATCH /api/variants/:id`
+    permite talla, color, `variant_code`, stock mínimo y estado activo,
+    rechaza explícitamente `stock_qty` y `product_id`, y audita
+    antes/después. `POST /api/products/:id/images` valida URLs
+    `http(s)` o internas `/api/images/products/...` y audita el alta.
+  - Las operaciones de edición del catálogo no alteran `stock_qty` ni
+    crean movimientos de inventario; no se agregaron movimientos,
+    descuentos automáticos de stock ni lógica de tienda.
+- Implementado en frontend (`crm/web/src/modules/Catalog.tsx`): edición
+  de variante (talla, color, stock mínimo y variante activa) visible solo
+  con `products.write`; el ajuste de stock sigue separado y condicionado a
+  `inventory.write`; la UI aclara que el stock disponible no se edita en
+  esa pantalla.
+- Pruebas (`crm/tests/e3/catalog-e3.test.mjs`) en D1 temporal aislada
+  (`--persist-to`, `wrangler dev --local`, datos ficticios): 27/27 PASS,
+  0 FAIL. Cubren bootstrap con MFA, denegación por defecto, RBAC de
+  catálogo, consulta y filtros, creación/validación, rechazo de duplicados
+  y concurrencia, edición con auditoría, variantes, imágenes por URL y
+  multipart en R2 local, acceso autenticado a imágenes, integridad SQLite
+  y llaves foráneas, migraciones `0001`–`0007`, stock/movimientos
+  intactos y aislamiento de la D1 temporal. Log de la corrida final en
+  `C:\Users\gcalv\AppData\Local\Temp\opencode\e3-catalog-test-run2.log`.
+  La evidencia es reportada por OpenCode y no constituye auditoría
+  independiente.
+- Controles adicionales: `npm run build` y `npm run lint` en `crm/web`
+  PASS; `npx wrangler deploy --dry-run --outdir <tmp>` en `crm/worker`
+  PASS; `git diff --check` sin errores; sin dependencias nuevas ni
+  credenciales reales.
+- Migraciones: E3 no agrega migraciones nuevas ni requiere cambios de
+  esquema; se mantiene `0001`–`0007`. Las pruebas E3 solo aplicaron las
+  migraciones en D1 temporales aisladas; no se modificaron las D1
+  persistentes de desarrollo ni de pruebas.
+- Bloqueado por D-03 (contrato definitivo CSV pendiente): no se implementó
+  importador CSV/JSON ni staging/deduplicación/idempotencia de importación
+  porque faltan definiciones aprobadas: (1) columnas obligatorias y
+  opcionales con nombres y tipos exactos para producto, variante y
+  categoría en CSV/JSON; (2) identificadores estables y claves externas
+  (rol de SKU, `variant_code`, ID interno y relación con Sheets/tienda);
+  (3) mapeos y transformaciones de campos (códigos de categoría, tallas,
+  formato de precio/costo, color, descripción, URLs de imagen y
+  agrupación producto-variantes); (4) regla de resolución de duplicados
+  (clave de duplicado, acción skip/update/merge/reject, precedencia y
+  conflictos); y (5) formato de archivo, límites, flujo de vista
+  previa/confirmación y responsable de aprobar la importación. No se
+  inventaron columnas, identificadores, mapeos ni reglas de duplicados;
+  `/api/imports` no existe (404 verificado en la suite).
+- Bloqueado por D-01: D1 no se declara fuente de verdad del catálogo;
+  Google Sheets conserva la autoridad inicial y no se realizó corte ni
+  migración de datos comerciales reales. Bloqueado por D-02: no se
+  implementó sincronización con la tienda ni se modificaron archivos de la
+  tienda pública.
+- Pendientes que condicionan alcance: D-05 (permisos granulares), D-16,
+  D-18, D-29 y D-30; reglas 028, 063, 064 y 065 pendientes; 032 y 062 en
+  conflicto documental; 004 con cotejo pendiente.
+
 ## Estado de migraciones (verificación de solo lectura al 28/12/2026)
 
 | Migración | D1 local `mio-mio-crm-dev` (desarrollo, `9ba2b04...sqlite`) | D1 local `mio-mio-crm-test` (pruebas, `37202af...sqlite`) | D1 temporales aisladas de pruebas | Estado remoto |
@@ -180,3 +265,10 @@ ni bases de datos, y no ejecutó pruebas. La actualización 1.4 del 29 de
 diciembre de 2026 documenta E2 e incorpora la evidencia reportada de las
 pruebas E2 ejecutadas en D1 temporal aislada. El estado remoto no se
 consultó y no se aplicó `0007` en bases persistentes.
+
+La actualización 1.5 del 29 de diciembre de 2026 documenta E3 (Catálogo)
+e incorpora la evidencia reportada de la suite E3 en D1 temporal aislada.
+No se agregó migración ni se modificaron las D1 persistentes; no se
+consultó el estado remoto ni se desplegó a producción. La importación
+CSV/JSON y la sincronización con la tienda permanecen bloqueadas por
+D-03, D-01 y D-02, respectivamente.

@@ -1,6 +1,6 @@
 # Guía de trabajo para OpenCode --- MÍO MÍO CRM
 
-**Versión:** 1.4\
+**Versión:** 1.5\
 **Última actualización:** 29 de diciembre de 2026\
 **Uso:** guía de operación futura. No autoriza ejecutar cambios por sí
 misma.
@@ -322,3 +322,70 @@ pruebas ni re-verificó el estado técnico de D-34 y D-35.
     dependencias/servicios con facturación. Quedan pendientes D-16, D-18,
     D-29 y D-30; no se automatizó la retención de auditoría. No iniciar
     E3 sin autorización expresa.
+
+## E3 --- Catálogo (actualización 1.5, 29/12/2026)
+
+E3 fue autorizada dentro de su alcance controlado, con publicación
+(commit, push y merge en `main`) y sin desplegar a producción. La
+importación CSV/JSON y la sincronización con la tienda no se ejecutaron
+por estar bloqueadas por D-03, D-01 y D-02.
+
+### Alcance implementado
+
+-   Backend: `crm/worker/src/catalog.ts` (sin migración nueva).
+    Endurecimiento de acceso en imágenes y categorías; validación de alta
+    de producto y variantes; creación atómica en lote D1 con rechazo de
+    duplicados (SKU, `variant_code` y variantes repetidas en la misma
+    solicitud) y conflicto 409 en concurrencia; edición de producto con
+    SKU único, estado, precio, costo, categoría y verificación de
+    compatibilidad de tallas al cambiar de categoría; edición de variante
+    (talla, color, `variant_code`, stock mínimo, activa) con rechazo
+    explícito de `stock_qty` y `product_id`; validación de URLs de imagen
+    y auditoría antes/después de las modificaciones.
+-   Frontend: `crm/web/src/modules/Catalog.tsx` con edición de variante
+    condicionada a `products.write`; el ajuste de stock permanece
+    separado y condicionado a `inventory.write`.
+-   Reglas tomadas como referencia (aprobadas): 047, 048 y 066. E3
+    respetó el límite de 047 de no agregar movimientos de inventario,
+    mantuvo los campos de precio/costo existentes conforme a 048 y no
+    implementó la importación/exportación de 066 por el bloqueo de D-03.
+    No se implementaron movimientos de inventario nuevos, descuentos
+    automáticos de stock, sincronización con la tienda ni
+    importación/exportación CSV/JSON.
+-   La sección 6 (etapa E3) de este documento enumera el contrato CSV y
+    los identificadores como criterio de gate; D-03 mantiene pendiente la
+    definición de columnas obligatorias, identificadores, mapeos y reglas
+    de resolución de duplicados.
+
+### Pruebas y comandos
+
+-   Suite aislada: `node crm/tests/e3/catalog-e3.test.mjs` desde la raíz
+    del repositorio. Crea D1 temporales con `fs.mkdtempSync` y
+    `--persist-to`, aplica `0001`–`0007`, levanta `wrangler dev --local`
+    en un puerto libre y usa solo datos ficticios.
+-   Resultado reportado: 27/27 PASS, 0 FAIL (log final en
+    `C:\Users\gcalv\AppData\Local\Temp\opencode\e3-catalog-test-run2.log`).
+    La evidencia no constituye auditoría independiente.
+-   Controles adicionales: `npm run build` y `npm run lint` en `crm/web`
+    PASS; `npx wrangler deploy --dry-run --outdir <tmp>` en `crm/worker`
+    PASS; `git diff --check` sin errores; sin dependencias nuevas ni
+    credenciales reales.
+
+### Límites y pendientes
+
+-   E3 no agrega migraciones; se mantiene `0001`–`0007`. Las pruebas solo
+    usaron D1 temporales aisladas; no se modificaron las D1 persistentes
+    de desarrollo (`0001`–`0006`) ni de pruebas (`0001`–`0002`). No hubo
+    despliegue ni verificación remota.
+-   Importación/exportación CSV/JSON, staging, deduplicación e
+    idempotencia de importación: bloqueadas por D-03. Faltan columnas
+    obligatorias/opcionales exactas, identificadores y claves externas,
+    mapeos/transformaciones, regla de resolución de duplicados y formato
+    de archivo/flujo de aprobación. No se inventaron definiciones.
+-   Autoridad del catálogo: D-01 mantiene a Google Sheets como autoridad
+    inicial; no se declaró a D1 como fuente de verdad ni se hizo corte de
+    datos reales. D-02 mantiene pendiente la integración con la tienda; no
+    se modificó la tienda pública.
+-   Quedan vigentes D-05, D-16, D-18, D-29 y D-30, las reglas pendientes
+    028 y 063–065, los conflictos 032 y 062, y el cotejo pendiente de 004.
+    No iniciar E4 sin autorización expresa.

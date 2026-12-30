@@ -1,6 +1,6 @@
 # Documento maestro de reglas --- MÍO MÍO CRM
 
-**Versión documental:** 1.4\
+**Versión documental:** 1.5\
 **Fecha de consolidación:** 25 de diciembre de 2026\
 **Última actualización:** 29 de diciembre de 2026\
 **Estado:** consolidación documental; no constituye evidencia de
@@ -9,10 +9,12 @@ del módulo de entregas sin modificar el inventario de reglas; la 1.2
 mantuvo las reglas y remitió el estado técnico, las pruebas y las
 migraciones a `README.md` y `REGISTRO_DE_DECISIONES.md`; la 1.3 incorporó
 las decisiones D-34 y D-35 sobre cancelaciones y `/fulfill`; la 1.4
-mantiene sin cambios el inventario de reglas y remite el estado y la
+mantuvo sin cambios el inventario de reglas y remitió el estado y la
 evidencia de E2 (Seguridad y Acceso) a `README.md`,
 `MATRIZ_DE_SEGURIDAD.md`, `MATRIZ_DE_PERMISOS.md` y
-`REGISTRO_DE_DECISIONES.md`.
+`REGISTRO_DE_DECISIONES.md`; la 1.5 mantiene el inventario de reglas y
+remite el estado y la evidencia de E3 (Catálogo), junto con los bloqueos
+D-01, D-02 y D-03, a los mismos documentos.
 
 ## 1. Propósito y alcance
 
@@ -718,4 +720,25 @@ PASS, build/lint y dry-run PASS) consta en `README.md`,
 `REGISTRO_DE_DECISIONES.md`; no constituye auditoría independiente ni
 autoriza producción. Las reglas pendientes o en conflicto (028, 032, 041,
 053, 062, 063–065 y las reglas sin texto completo) permanecen en su estado
+documental sin resolución por inferencia.
+
+## 11. Estado de ejecución de E3 --- Catálogo (29/12/2026)
+
+La versión documental 1.5 no modifica el inventario de reglas ni su
+recuento. Registra que E3 (Catálogo) fue ejecutada en entorno local dentro
+de su alcance controlado: endurecimiento de permisos y acceso a imágenes,
+validación y creación atómica de productos y variantes, rechazo de
+duplicados (incluida concurrencia), edición controlada con auditoría
+antes/después y edición de variantes en la UI sin tocar stock ni
+movimientos de inventario. La regla 066 sigue aprobada; su implementación
+de importación/exportación CSV/JSON permanece bloqueada por D-03 porque
+faltan definiciones de columnas obligatorias, identificadores, mapeos y
+resolución de duplicados. D-01 mantiene la autoridad inicial de Google
+Sheets y D-02 mantiene pendiente la integración con la tienda. La
+evidencia reportada por OpenCode (suite aislada 27/27 PASS, build/lint y
+dry-run PASS) consta en `README.md`, `MATRIZ_DE_SEGURIDAD.md`,
+`MATRIZ_DE_PERMISOS.md` y `REGISTRO_DE_DECISIONES.md`; no constituye
+auditoría independiente ni autoriza producción. No se agregó migración
+(se mantiene `0001`–`0007`) y no se modificaron las D1 persistentes. Las
+reglas y decisiones pendientes o en conflicto permanecen en su estado
 documental sin resolución por inferencia.

@@ -32,7 +32,7 @@ function normalizeSize(value: unknown): string | null {
 function validateSize(value: unknown, categoryCode: string): string | null {
   const v = normalizeSize(value);
   if (!v) return null;
-  if (categoryCode === "peluches") return cleanText(value);
+  if (categoryCode === "peluches") return cleanText(value).slice(0, 60);
   if (!ALLOWED_SIZES.has(v)) {
     throw new ApiError(400, `Talla invalida: ${value}. Permitidas: 2,3,4,5,6,7,8,10,12,14,16,0-3,3-6,6-9,9-12,12-18`);
   }
@@ -41,6 +41,70 @@ function validateSize(value: unknown, categoryCode: string): string | null {
 
 function nowIsoLocal() {
   return nowIso();
+}
+
+function isUniqueConstraintError(err: unknown): boolean {
+  const msg = String((err as { message?: unknown } | null)?.message ?? err ?? "");
+  return /UNIQUE constraint failed/i.test(msg);
+}
+
+function productAuditView(row: any) {
+  if (!row) return null;
+  return {
+    category_id: row.category_id ?? null,
+    sku: row.sku ?? null,
+    name: row.name ?? null,
+    description: row.description ?? null,
+    price_bob: row.price_bob ?? null,
+    cost_bob: row.cost_bob ?? null,
+    status: row.status ?? null,
+  };
+}
+
+function variantAuditView(row: any) {
+  if (!row) return null;
+  return {
+    product_id: row.product_id ?? null,
+    size_label: row.size_label ?? null,
+    color: row.color ?? null,
+    variant_code: row.variant_code ?? null,
+    stock_qty: row.stock_qty ?? null,
+    min_stock: row.min_stock ?? null,
+    active: row.active ?? null,
+  };
+}
+
+type ParsedVariant = {
+  size_label: string | null;
+  color: string | null;
+  variant_code: string;
+  stock_qty: number;
+  min_stock: number;
+};
+
+function parseVariantInput(raw: unknown, categoryCode: string): ParsedVariant {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    throw new ApiError(400, "Variante invalida");
+  }
+  const body = raw as Record<string, any>;
+  const sizeLabel = validateSize(body.size_label ?? body.size, categoryCode);
+  const color = optionalText(body.color, 60);
+  const rawCode = optionalText(body.variant_code ?? body.code, 60);
+  const variantCode = (rawCode || [sizeLabel, color].filter(Boolean).join("-") || "UNICA").toUpperCase();
+  if (variantCode.length > 60) throw new ApiError(400, "variant_code excede 60 caracteres");
+  const stockRaw = body.stock_qty;
+  const minRaw = body.min_stock;
+  const stock = stockRaw === undefined || stockRaw === null || stockRaw === "" ? 0 : asInt(stockRaw, "stock_qty", { min: 0 });
+  const min_stock = minRaw === undefined || minRaw === null || minRaw === "" ? 0 : asInt(minRaw, "min_stock", { min: 0 });
+  return { size_label: sizeLabel, color, variant_code: variantCode, stock_qty: stock, min_stock };
+}
+
+function validateImageUrl(value: unknown): string {
+  const url = requireText(value, "url", 1000);
+  if (!/^(https?:\/\/|\/api\/images\/products\/)/i.test(url)) {
+    throw new ApiError(400, "url de imagen invalida");
+  }
+  return url;
 }
 
 async function getCategory(db: D1Database, ref: unknown): Promise<any> {
@@ -80,14 +144,28 @@ async function hydrateProducts(db: D1Database, products: any[]): Promise<any[]> 
 
 export const catalogRoutes = new Hono<AppEnv>();
 
-// Public product image serving (used by admin UI thumbnails; no personal data)
+catalogRoutes.use("/images/*", requireAuth, requirePerm("products.read"));
+catalogRoutes.use("/products*", requireAuth);
+catalogRoutes.use("/variants*", requireAuth);
+catalogRoutes.use("/inventory*", requireAuth);
+catalogRoutes.use("/categories*", requireAuth);
+
+// Imagenes del catalogo: acceso autenticado con products.read y solo claves
+// del prefijo de productos subidos por el CRM.
 catalogRoutes.get("/images/*", async (c) => {
   if (!c.env.IMAGES) throw new ApiError(503, "Almacenamiento de imagenes no configurado");
   const path = c.req.path;
   const marker = "/api/images/";
   const idx = path.indexOf(marker);
-  const key = decodeURIComponent(idx >= 0 ? path.slice(idx + marker.length) : "");
-  if (!key) throw new ApiError(404, "Imagen no encontrada");
+  let key = "";
+  try {
+    key = decodeURIComponent(idx >= 0 ? path.slice(idx + marker.length) : "");
+  } catch {
+    throw new ApiError(404, "Imagen no encontrada");
+  }
+  if (!/^products\/[A-Za-z0-9_-]+\/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp|gif)$/i.test(key)) {
+    throw new ApiError(404, "Imagen no encontrada");
+  }
   const obj = await c.env.IMAGES.get(key);
   if (!obj) throw new ApiError(404, "Imagen no encontrada");
   const headers = new Headers();
@@ -96,12 +174,7 @@ catalogRoutes.get("/images/*", async (c) => {
   return new Response(obj.body, { headers });
 });
 
-catalogRoutes.use("/products*", requireAuth);
-catalogRoutes.use("/variants*", requireAuth);
-catalogRoutes.use("/inventory*", requireAuth);
-catalogRoutes.use("/categories*", requireAuth);
-
-catalogRoutes.get("/categories", async (c) => {
+catalogRoutes.get("/categories", requirePerm("products.read"), async (c) => {
   const rows = await c.env.DB.prepare(`SELECT * FROM categories ORDER BY name`).all();
   return c.json({ categories: rows.results ?? [] });
 });
@@ -147,42 +220,65 @@ catalogRoutes.post("/products", requirePerm("products.write"), async (c) => {
   const cost_bob = body.cost_bob === undefined || body.cost_bob === null || body.cost_bob === ""
     ? null
     : asInt(body.cost_bob, "cost_bob", { min: 0 });
+
+  if (body.variants !== undefined && !Array.isArray(body.variants)) {
+    throw new ApiError(400, "variants debe ser una lista");
+  }
+  const parsedVariants = (Array.isArray(body.variants) ? body.variants : []).map((raw) => parseVariantInput(raw, category.code));
+  const seenCodes = new Set<string>();
+  for (const v of parsedVariants) {
+    if (seenCodes.has(v.variant_code)) {
+      throw new ApiError(409, `Variante duplicada en la solicitud: ${v.variant_code}`);
+    }
+    seenCodes.add(v.variant_code);
+  }
+  if (sku) {
+    const dup = await c.env.DB.prepare(`SELECT id FROM products WHERE sku = ? LIMIT 1`).bind(sku).first<any>();
+    if (dup) throw new ApiError(409, "Ya existe un producto con ese SKU");
+  }
+
   const now = nowIsoLocal();
   const productId = newId("prd");
-  await c.env.DB.prepare(
-    `INSERT INTO products (id, category_id, sku, name, description, price_bob, cost_bob, status, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)`,
-  )
-    .bind(productId, category.id, sku, name, description, price_bob, cost_bob, now, now)
-    .run();
-
-  const variants = Array.isArray(body.variants) ? body.variants : [];
-  for (const raw of variants) {
-    const sizeLabel = validateSize(raw.size_label ?? raw.size, category.code);
-    const color = optionalText(raw.color, 60);
-    const variantCode = optionalText(raw.variant_code ?? raw.code, 60) || [sizeLabel, color].filter(Boolean).join("-") || "UNICA";
-    const stock = raw.stock_qty !== undefined ? asInt(raw.stock_qty, "stock_qty", { min: 0 }) : 0;
-    const min_stock = raw.min_stock !== undefined ? asInt(raw.min_stock, "min_stock", { min: 0 }) : 0;
+  const actorId = c.get("user").id;
+  const statements: D1PreparedStatement[] = [
+    c.env.DB.prepare(
+      `INSERT INTO products (id, category_id, sku, name, description, price_bob, cost_bob, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)`,
+    ).bind(productId, category.id, sku, name, description, price_bob, cost_bob, now, now),
+  ];
+  for (const v of parsedVariants) {
     const variantId = newId("var");
-    await c.env.DB.prepare(
-      `INSERT INTO product_variants (id, product_id, size_label, color, variant_code, stock_qty, min_stock, active, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
-    )
-      .bind(variantId, productId, sizeLabel, color, variantCode.toUpperCase(), stock, min_stock, now, now)
-      .run();
-    if (stock > 0) {
-      await c.env.DB.prepare(
-        `INSERT INTO inventory_movements (id, variant_id, movement_type, quantity, signed_quantity, previous_stock, new_stock, reason, reference_type, reference_id, actor_user_id, created_at)
-         VALUES (?, ?, 'IN', ?, ?, 0, ?, 'Stock inicial', 'product', ?, ?, ?)`,
-      )
-        .bind(newId("mov"), variantId, stock, stock, stock, productId, c.get("user").id, now)
-        .run();
+    statements.push(
+      c.env.DB.prepare(
+        `INSERT INTO product_variants (id, product_id, size_label, color, variant_code, stock_qty, min_stock, active, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
+      ).bind(variantId, productId, v.size_label, v.color, v.variant_code, v.stock_qty, v.min_stock, now, now),
+    );
+    if (v.stock_qty > 0) {
+      statements.push(
+        c.env.DB.prepare(
+          `INSERT INTO inventory_movements (id, variant_id, movement_type, quantity, signed_quantity, previous_stock, new_stock, reason, reference_type, reference_id, actor_user_id, created_at)
+           VALUES (?, ?, 'IN', ?, ?, 0, ?, 'Stock inicial', 'product', ?, ?, ?)`,
+        ).bind(newId("mov"), variantId, v.stock_qty, v.stock_qty, v.stock_qty, productId, actorId, now),
+      );
     }
   }
-  await audit(c.env.DB, c.get("user").id, "product.create", "products", productId, {
-    after: { id: productId, name, price_bob, category: category.code },
-  });
+  try {
+    await c.env.DB.batch(statements);
+  } catch (err) {
+    if (isUniqueConstraintError(err)) throw new ApiError(409, "Conflicto de unicidad al crear el producto (SKU o variante)");
+    throw err;
+  }
+
   const created = await c.env.DB.prepare(`SELECT * FROM products WHERE id = ?`).bind(productId).first<any>();
+  await audit(c.env.DB, actorId, "product.create", "products", productId, {
+    after: {
+      ...productAuditView(created),
+      category_code: category.code,
+      variants_count: parsedVariants.length,
+      variant_codes: parsedVariants.map((v) => v.variant_code),
+    },
+  });
   const hydrated = await hydrateProducts(c.env.DB, created ? [created] : []);
   return c.json({ ok: true, product: hydrated[0] }, 201);
 });
@@ -209,13 +305,22 @@ catalogRoutes.patch("/products/:id", requirePerm("products.write"), async (c) =>
   const body = await readJsonBody(c.req.raw);
   const updates: string[] = [];
   const params: any[] = [];
+  let nextCategory: any = null;
   if (body.category_id !== undefined || body.category_code !== undefined) {
-    const category = await getCategory(c.env.DB, body.category_id ?? body.category_code);
+    nextCategory = await getCategory(c.env.DB, body.category_id ?? body.category_code);
     updates.push("category_id = ?");
-    params.push(category.id);
+    params.push(nextCategory.id);
   }
   if (body.name !== undefined) { updates.push("name = ?"); params.push(requireText(body.name, "name", 160)); }
-  if (body.sku !== undefined) { updates.push("sku = ?"); params.push(optionalText(body.sku, 60)); }
+  if (body.sku !== undefined) {
+    const nextSku = optionalText(body.sku, 60);
+    if (nextSku) {
+      const dup = await c.env.DB.prepare(`SELECT id FROM products WHERE sku = ? AND id <> ? LIMIT 1`).bind(nextSku, id).first<any>();
+      if (dup) throw new ApiError(409, "Ya existe un producto con ese SKU");
+    }
+    updates.push("sku = ?");
+    params.push(nextSku);
+  }
   if (body.description !== undefined) { updates.push("description = ?"); params.push(optionalText(body.description, 1000)); }
   if (body.price_bob !== undefined) { updates.push("price_bob = ?"); params.push(asInt(body.price_bob, "price_bob", { min: 0 })); }
   if (body.cost_bob !== undefined) {
@@ -228,11 +333,34 @@ catalogRoutes.patch("/products/:id", requirePerm("products.write"), async (c) =>
     params.push(body.status);
   }
   if (updates.length === 0) return c.json({ ok: true });
+  if (nextCategory && nextCategory.id !== existing.category_id) {
+    const existingVariants = await c.env.DB.prepare(
+      `SELECT size_label, variant_code FROM product_variants WHERE product_id = ?`,
+    ).bind(id).all<any>();
+    for (const variant of existingVariants.results ?? []) {
+      try {
+        validateSize(variant.size_label, nextCategory.code);
+      } catch {
+        throw new ApiError(
+          409,
+          `La categoria ${nextCategory.code} no admite la talla "${variant.size_label ?? ""}" de la variante ${variant.variant_code}; ajuste las variantes antes de cambiar de categoria`,
+        );
+      }
+    }
+  }
   updates.push("updated_at = ?");
   params.push(nowIso(), id);
-  await c.env.DB.prepare(`UPDATE products SET ${updates.join(", ")} WHERE id = ?`).bind(...params).run();
-  await audit(c.env.DB, c.get("user").id, "product.update", "products", id, { before: { status: existing.status }, after: { fields: Object.keys(body) } });
+  try {
+    await c.env.DB.prepare(`UPDATE products SET ${updates.join(", ")} WHERE id = ?`).bind(...params).run();
+  } catch (err) {
+    if (isUniqueConstraintError(err)) throw new ApiError(409, "Ya existe un producto con ese SKU");
+    throw err;
+  }
   const updated = await c.env.DB.prepare(`SELECT * FROM products WHERE id = ?`).bind(id).first<any>();
+  await audit(c.env.DB, c.get("user").id, "product.update", "products", id, {
+    before: productAuditView(existing),
+    after: { ...productAuditView(updated), changed_fields: Object.keys(body).filter((k) => k !== "id") },
+  });
   const hydrated = await hydrateProducts(c.env.DB, updated ? [updated] : []);
   return c.json({ ok: true, product: hydrated[0] });
 });
@@ -244,52 +372,99 @@ catalogRoutes.post("/products/:id/variants", requirePerm("products.write"), asyn
   ).bind(productId).first<any>();
   if (!product) throw new ApiError(404, "Producto no encontrado");
   const body = await readJsonBody(c.req.raw);
-  const sizeLabel = validateSize(body.size_label ?? body.size, product.category_code);
-  const color = optionalText(body.color, 60);
-  const variantCode = (optionalText(body.variant_code ?? body.code, 60) || [sizeLabel, color].filter(Boolean).join("-") || "UNICA").toUpperCase();
-  const stock = body.stock_qty !== undefined ? asInt(body.stock_qty, "stock_qty", { min: 0 }) : 0;
-  const min_stock = body.min_stock !== undefined ? asInt(body.min_stock, "min_stock", { min: 0 }) : 0;
+  const parsed = parseVariantInput(body, product.category_code);
+  const dup = await c.env.DB.prepare(
+    `SELECT id FROM product_variants WHERE product_id = ? AND variant_code = ? LIMIT 1`,
+  ).bind(productId, parsed.variant_code).first<any>();
+  if (dup) throw new ApiError(409, "Ya existe una variante con ese codigo para el producto");
   const now = nowIso();
   const id = newId("var");
-  try {
-    await c.env.DB.prepare(
+  const actorId = c.get("user").id;
+  const statements: D1PreparedStatement[] = [
+    c.env.DB.prepare(
       `INSERT INTO product_variants (id, product_id, size_label, color, variant_code, stock_qty, min_stock, active, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`,
-    )
-      .bind(id, productId, sizeLabel, color, variantCode, stock, min_stock, now, now)
-      .run();
-  } catch {
-    throw new ApiError(409, "Ya existe una variante con ese codigo para el producto");
+    ).bind(id, productId, parsed.size_label, parsed.color, parsed.variant_code, parsed.stock_qty, parsed.min_stock, now, now),
+  ];
+  if (parsed.stock_qty > 0) {
+    statements.push(
+      c.env.DB.prepare(
+        `INSERT INTO inventory_movements (id, variant_id, movement_type, quantity, signed_quantity, previous_stock, new_stock, reason, reference_type, reference_id, actor_user_id, created_at)
+         VALUES (?, ?, 'IN', ?, ?, 0, ?, 'Stock inicial', 'variant', ?, ?, ?)`,
+      ).bind(newId("mov"), id, parsed.stock_qty, parsed.stock_qty, parsed.stock_qty, id, actorId, now),
+    );
   }
-  if (stock > 0) {
-    await c.env.DB.prepare(
-      `INSERT INTO inventory_movements (id, variant_id, movement_type, quantity, signed_quantity, previous_stock, new_stock, reason, reference_type, reference_id, actor_user_id, created_at)
-       VALUES (?, ?, 'IN', ?, ?, 0, ?, 'Stock inicial', 'variant', ?, ?, ?)`,
-    )
-      .bind(newId("mov"), id, stock, stock, stock, id, c.get("user").id, now)
-      .run();
+  try {
+    await c.env.DB.batch(statements);
+  } catch (err) {
+    if (isUniqueConstraintError(err)) throw new ApiError(409, "Ya existe una variante con ese codigo para el producto");
+    throw err;
   }
-  await audit(c.env.DB, c.get("user").id, "variant.create", "product_variants", id, { after: { product_id: productId, variant_code: variantCode, stock } });
-  const variant = await c.env.DB.prepare(`SELECT * FROM product_variants WHERE id = ?`).bind(id).first();
+  const variant = await c.env.DB.prepare(`SELECT * FROM product_variants WHERE id = ?`).bind(id).first<any>();
+  await audit(c.env.DB, actorId, "variant.create", "product_variants", id, { after: variantAuditView(variant) });
   return c.json({ ok: true, variant }, 201);
 });
 
 catalogRoutes.patch("/variants/:id", requirePerm("products.write"), async (c) => {
   const id = c.req.param("id");
-  const existing = await c.env.DB.prepare(`SELECT * FROM product_variants WHERE id = ?`).bind(id).first<any>();
+  const existing = await c.env.DB.prepare(
+    `SELECT v.*, p.category_id, c.code AS category_code
+     FROM product_variants v
+     JOIN products p ON p.id = v.product_id
+     JOIN categories c ON c.id = p.category_id
+     WHERE v.id = ?`,
+  ).bind(id).first<any>();
   if (!existing) throw new ApiError(404, "Variante no encontrada");
   const body = await readJsonBody(c.req.raw);
+  if (body.stock_qty !== undefined) {
+    throw new ApiError(400, "El stock no se modifica desde la edicion de catalogo");
+  }
+  if (body.product_id !== undefined) {
+    throw new ApiError(400, "No se puede cambiar el producto de una variante");
+  }
   const updates: string[] = [];
   const params: any[] = [];
+  if (body.size_label !== undefined || body.size !== undefined) {
+    updates.push("size_label = ?");
+    params.push(validateSize(body.size_label ?? body.size, existing.category_code));
+  }
+  if (body.variant_code !== undefined || body.code !== undefined) {
+    const nextCode = optionalText(body.variant_code ?? body.code, 60);
+    if (!nextCode) throw new ApiError(400, "variant_code es obligatorio");
+    const upper = nextCode.toUpperCase();
+    const dup = await c.env.DB.prepare(
+      `SELECT id FROM product_variants WHERE product_id = ? AND variant_code = ? AND id <> ? LIMIT 1`,
+    ).bind(existing.product_id, upper, id).first<any>();
+    if (dup) throw new ApiError(409, "Ya existe una variante con ese codigo para el producto");
+    updates.push("variant_code = ?");
+    params.push(upper);
+  }
   if (body.min_stock !== undefined) { updates.push("min_stock = ?"); params.push(asInt(body.min_stock, "min_stock", { min: 0 })); }
-  if (body.active !== undefined) { updates.push("active = ?"); params.push(body.active ? 1 : 0); }
+  if (body.active !== undefined) {
+    const active = body.active === true || body.active === 1 || body.active === "1"
+      ? 1
+      : body.active === false || body.active === 0 || body.active === "0"
+        ? 0
+        : null;
+    if (active === null) throw new ApiError(400, "active invalido");
+    updates.push("active = ?");
+    params.push(active);
+  }
   if (body.color !== undefined) { updates.push("color = ?"); params.push(optionalText(body.color, 60)); }
   if (updates.length === 0) return c.json({ ok: true });
   updates.push("updated_at = ?");
   params.push(nowIso(), id);
-  await c.env.DB.prepare(`UPDATE product_variants SET ${updates.join(", ")} WHERE id = ?`).bind(...params).run();
-  await audit(c.env.DB, c.get("user").id, "variant.update", "product_variants", id, { after: { fields: Object.keys(body) } });
-  const variant = await c.env.DB.prepare(`SELECT * FROM product_variants WHERE id = ?`).bind(id).first();
+  try {
+    await c.env.DB.prepare(`UPDATE product_variants SET ${updates.join(", ")} WHERE id = ?`).bind(...params).run();
+  } catch (err) {
+    if (isUniqueConstraintError(err)) throw new ApiError(409, "Ya existe una variante con ese codigo para el producto");
+    throw err;
+  }
+  const variant = await c.env.DB.prepare(`SELECT * FROM product_variants WHERE id = ?`).bind(id).first<any>();
+  await audit(c.env.DB, c.get("user").id, "variant.update", "product_variants", id, {
+    before: variantAuditView(existing),
+    after: { ...variantAuditView(variant), changed_fields: Object.keys(body).filter((k) => k !== "id") },
+  });
   return c.json({ ok: true, variant });
 });
 
@@ -317,14 +492,15 @@ catalogRoutes.post("/products/:id/images", requirePerm("products.write"), async 
     return c.json({ ok: true, image: { id, file_key: key, url: `/api/images/${key}` } }, 201);
   }
   const body = await readJsonBody(c.req.raw);
-  const url = requireText(body.url, "url", 1000);
+  const url = validateImageUrl(body.url);
   const fileKey = optionalText(body.file_key, 300) ?? `external/${newId("img")}`;
   const id = newId("pim");
+  const sortOrder = body.sort_order !== undefined ? asInt(body.sort_order, "sort_order", { min: 0 }) : 0;
   await c.env.DB.prepare(`INSERT INTO product_images (id, product_id, file_key, url, sort_order) VALUES (?, ?, ?, ?, ?)`)
-    .bind(id, productId, fileKey, url, body.sort_order !== undefined ? asInt(body.sort_order, "sort_order", { min: 0 }) : 0)
+    .bind(id, productId, fileKey, url, sortOrder)
     .run();
-  await audit(c.env.DB, c.get("user").id, "product.image_add", "products", productId, { after: { id, url } });
-  return c.json({ ok: true, image: { id, file_key: fileKey, url } }, 201);
+  await audit(c.env.DB, c.get("user").id, "product.image_add", "products", productId, { after: { id, url, sort_order: sortOrder } });
+  return c.json({ ok: true, image: { id, file_key: fileKey, url, sort_order: sortOrder } }, 201);
 });
 
 catalogRoutes.get("/inventory/movements", requirePerm("products.read"), async (c) => {
