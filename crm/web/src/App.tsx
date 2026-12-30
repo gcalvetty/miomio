@@ -1,46 +1,46 @@
 ﻿import { useEffect, useState } from "react";
+import type { FormEvent } from "react";
 import "./App.css";
+import "./modules.css";
+import { api, errorMessage } from "./api";
+import { ErrorBanner, FormSuccess, Icon, Spinner, Toast } from "./components";
+import { formatDateTime } from "./format";
+import type { AdminSession, AuthSession, HealthInfo, LoginResponse, MfaSetupResponse, RecoveryCodesResponse } from "./types";
+import type { Tone } from "./format";
+import Dashboard from "./modules/Dashboard";
+import Customers from "./modules/Customers";
+import Catalog from "./modules/Catalog";
+import Sales from "./modules/Sales";
+import Cash from "./modules/Cash";
+import Reports from "./modules/Reports";
+import Club from "./modules/Club";
+import Notifications from "./modules/Notifications";
+import Settings from "./modules/Settings";
+import Portal from "./modules/Portal";
 
-type HealthResponse = {
-  status: string;
-  application: string;
-  environment: string;
-  timestamp?: string;
-};
-
-type ModuleInfo = {
-  id: string;
-  name: string;
-  description: string;
-  status: "active" | "planned";
-};
-
-type ModuleId = "dashboard" | "catalog" | "orders" | "customers" | "settings";
+type ModuleId = "dashboard" | "customers" | "catalog" | "sales" | "cash" | "reports" | "club" | "notifications" | "settings";
 type ThemeMode = "light" | "dark" | "system";
 type ResolvedTheme = "light" | "dark";
+type ToastState = { id: number; message: string; tone: Tone };
 
 const THEME_KEY = "mio-mio-crm-theme";
 
-const MODULES: ModuleInfo[] = [
-  { id: "dashboard", name: "Inicio", description: "Resumen general y estado del sistema.", status: "active" },
-  { id: "catalog", name: "Catálogo", description: "Consulta y gestión de productos cuando el módulo esté habilitado.", status: "planned" },
-  { id: "orders", name: "Pedidos", description: "Registro manual de pedidos recibidos por WhatsApp (MVP-A).", status: "planned" },
-  { id: "customers", name: "Clientes", description: "Directorio de clientes para seguimiento comercial.", status: "planned" },
-  { id: "settings", name: "Configuración", description: "Usuarios, roles y ajustes del sistema.", status: "planned" },
-];
-
-const NAV_ITEMS: { id: ModuleId; label: string; icon: string }[] = [
+const NAV_ITEMS: { id: ModuleId; label: string; icon: string; permission?: string }[] = [
   { id: "dashboard", label: "Inicio", icon: "home" },
-  { id: "catalog", label: "Catálogo", icon: "catalog" },
-  { id: "orders", label: "Pedidos", icon: "orders" },
-  { id: "customers", label: "Clientes", icon: "customers" },
-  { id: "settings", label: "Configuración", icon: "settings" },
+  { id: "customers", label: "Clientes", icon: "customers", permission: "customers.read" },
+  { id: "catalog", label: "Catálogo", icon: "catalog", permission: "products.read" },
+  { id: "sales", label: "Ventas", icon: "orders", permission: "sales.read" },
+  { id: "cash", label: "Caja", icon: "cash", permission: "cash.read" },
+  { id: "reports", label: "Reportes", icon: "reports", permission: "reports.read" },
+  { id: "club", label: "MIO MIO CLUB", icon: "club", permission: "club.read" },
+  { id: "notifications", label: "Notificaciones", icon: "notifications", permission: "notifications.read" },
+  { id: "settings", label: "Configuración", icon: "settings", permission: "settings.manage|users.manage|audit.read" },
 ];
 
-const THEME_OPTIONS: { value: ThemeMode; label: string; description: string; icon: string }[] = [
-  { value: "light", label: "Claro", description: "Paleta cálida y luminosa para trabajar con luz natural.", icon: "sun" },
-  { value: "dark", label: "Oscuro", description: "Paleta suave de bajo contraste para entornos con poca luz.", icon: "moon" },
-  { value: "system", label: "Automático", description: "Sigue la preferencia de apariencia de tu dispositivo.", icon: "monitor" },
+const THEME_OPTIONS: { value: ThemeMode; label: string; icon: string }[] = [
+  { value: "light", label: "Claro", icon: "sun" },
+  { value: "dark", label: "Oscuro", icon: "moon" },
+  { value: "system", label: "Automático", icon: "monitor" },
 ];
 
 function getStoredTheme(): ThemeMode {
@@ -66,97 +66,15 @@ function applyTheme(mode: ThemeMode, resolved: ResolvedTheme) {
   root.style.colorScheme = resolved;
 }
 
-function Icon({ name, size = 20 }: { name: string; size?: number }) {
-  const common = {
-    width: size,
-    height: size,
-    viewBox: "0 0 24 24",
-    fill: "none",
-    stroke: "currentColor",
-    strokeWidth: 1.6,
-    strokeLinecap: "round" as const,
-    strokeLinejoin: "round" as const,
-    "aria-hidden": true as const,
-    focusable: "false" as const,
-  };
-  switch (name) {
-    case "home":
-      return (<svg {...common}><path d="M3 10.5 12 3l9 7.5" /><path d="M5.5 9.8V21h13V9.8" /></svg>);
-    case "catalog":
-      return (<svg {...common}><path d="M7 7h.01M7 12h.01M7 17h.01" /><path d="M10 7h7M10 12h7M10 17h7" /><rect x="3.5" y="4" width="17" height="16" rx="2" /></svg>);
-    case "orders":
-      return (<svg {...common}><path d="M6 7V5.5A1.5 1.5 0 0 1 7.5 4h9A1.5 1.5 0 0 1 18 5.5V19l-3-2-3 2-3-2-3 2V7Z" /><path d="M9 8.5h6M9 12h4" /></svg>);
-    case "customers":
-      return (<svg {...common}><path d="M16.5 19v-1a3.5 3.5 0 0 0-3.5-3.5h-6A3.5 3.5 0 0 0 3.5 18v1" /><circle cx="10" cy="8" r="3.25" /><path d="M20.5 19v-.8a3 3 0 0 0-2.2-2.9" /><path d="M14.5 4.9a3.25 3.25 0 0 1 0 6.2" /></svg>);
-    case "settings":
-      return (<svg {...common}><circle cx="12" cy="12" r="3" /><path d="M19 12a7 7 0 0 0-.1-1l2.1-1.6-1.8-3.1-2.5 1a7 7 0 0 0-1.7-1l-.4-2.6h-3.6l-.4 2.6a7 7 0 0 0-1.7 1l-2.5-1-1.8 3.1L5.1 11a7 7 0 0 0 0 2l-2.1 1.6 1.8 3.1 2.5-1c.5.4 1.1.8 1.7 1l.4 2.6h3.6l.4-2.6c.6-.2 1.2-.6 1.7-1l2.5 1 1.8-3.1L18.9 13c.1-.3.1-.7.1-1Z" /></svg>);
-    case "menu":
-      return (<svg {...common}><path d="M4 7h16M4 12h16M4 17h16" /></svg>);
-    case "close":
-      return (<svg {...common}><path d="M6 6l12 12M18 6 6 18" /></svg>);
-    case "check":
-      return (<svg {...common}><circle cx="12" cy="12" r="8" /><path d="m9 12 2 2 4-5" /></svg>);
-    case "alert":
-      return (<svg {...common}><circle cx="12" cy="12" r="8" /><path d="M12 7v5l3 2" /></svg>);
-    case "arrow":
-      return (<svg {...common}><path d="M5 12h14M13 6l6 6-6 6" /></svg>);
-    case "sun":
-      return (<svg {...common}><circle cx="12" cy="12" r="4" /><path d="M12 2.5v2.2M12 19.3v2.2M4.2 4.2l1.6 1.6M18.2 18.2l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.2 19.8l1.6-1.6M18.2 5.8l1.6-1.6" /></svg>);
-    case "moon":
-      return (<svg {...common}><path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a6.5 6.5 0 1 0 10.5 10.5Z" /></svg>);
-    case "monitor":
-      return (<svg {...common}><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg>);
-    default:
-      return (<svg {...common}><circle cx="12" cy="12" r="8" /></svg>);
-  }
-}
-
-function formatTimestamp(ts?: string) {
-  if (!ts) return "—";
-  const d = new Date(ts);
-  if (Number.isNaN(d.getTime())) return "—";
-  return d.toLocaleString("es-BO", { dateStyle: "medium", timeStyle: "short" });
-}
-
-function StatusBadge({ status }: { status: "ok" | "error" | "loading" }) {
-  const label = status === "ok" ? "Conectada" : status === "error" ? "Sin conexión" : "Comprobando";
-  return (
-    <span className={`status-badge status-badge--${status}`}>
-      <span className="status-badge__dot" aria-hidden="true" />
-      {label}
-    </span>
-  );
-}
-
 function ThemeSelector({
   value,
-  resolved,
   onChange,
-  compact = false,
 }: {
   value: ThemeMode;
-  resolved: ResolvedTheme;
   onChange: (mode: ThemeMode) => void;
-  compact?: boolean;
 }) {
   return (
-    <div className={`theme-selector ${compact ? "theme-selector--compact" : ""}`}>
-      <div className="theme-selector__header">
-        <div>
-          <p className="theme-selector__title">Apariencia</p>
-          {!compact && (
-            <p className="theme-selector__hint">
-              Elige cómo se ve el panel. “Automático” sigue la preferencia de tu dispositivo.
-            </p>
-          )}
-        </div>
-        {!compact && (
-          <span className="theme-selector__current">
-            Actual: {resolved === "dark" ? "oscuro" : "claro"}
-            {value === "system" ? " (automático)" : ""}
-          </span>
-        )}
-      </div>
+    <div className="theme-selector theme-selector--compact">
       <div className="theme-segmented" role="radiogroup" aria-label="Tema de apariencia">
         {THEME_OPTIONS.map((opt) => {
           const selected = value === opt.value;
@@ -170,7 +88,7 @@ function ThemeSelector({
                 checked={selected}
                 onChange={() => onChange(opt.value)}
               />
-              <span className="theme-option__icon" aria-hidden="true"><Icon name={opt.icon} size={18} /></span>
+              <span className="theme-option__icon" aria-hidden="true"><Icon name={opt.icon} size={16} /></span>
               <span className="theme-option__label">{opt.label}</span>
             </label>
           );
@@ -180,303 +98,844 @@ function ThemeSelector({
   );
 }
 
-function ModulePlaceholder({ module }: { module: ModuleInfo }) {
-  return (
-    <div className="placeholder">
-      <p className="eyebrow">Módulo</p>
-      <h2 className="placeholder__title">{module.name}</h2>
-      <p className="placeholder__desc">{module.description}</p>
-      <div className="placeholder__card">
-        <div className="placeholder__icon" aria-hidden="true">
-          <Icon name={module.id === "settings" ? "settings" : module.id} />
-        </div>
-        <div>
-          <p className="placeholder__card-title">Este módulo estará disponible próximamente</p>
-          <p className="placeholder__card-text">
-            Forma parte del plan de desarrollo del CRM. Aún no se han cargado datos ni se han
-            habilitado operaciones en esta sección.
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-}
+type AuthMode = "login" | "bootstrap" | "mfa" | "recover-password" | "recover-mfa";
 
-function SettingsView({
+function AuthScreen({
+  bootstrapped,
+  onAuthenticated,
+  onOpenPortal,
   themeMode,
-  resolvedTheme,
   onThemeChange,
 }: {
+  bootstrapped: boolean;
+  onAuthenticated: (session: AuthSession) => void;
+  onOpenPortal: () => void;
   themeMode: ThemeMode;
-  resolvedTheme: ResolvedTheme;
   onThemeChange: (mode: ThemeMode) => void;
 }) {
+  const [mode, setMode] = useState<AuthMode>(bootstrapped ? "login" : "bootstrap");
+  const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
+  const [bootForm, setBootForm] = useState({ first_name: "", last_name: "", phone: "", email: "", password: "", confirm: "" });
+  const [challengeToken, setChallengeToken] = useState("");
+  const [mfaCode, setMfaCode] = useState("");
+  const [mfaRecovery, setMfaRecovery] = useState("");
+  const [useRecoveryAtLogin, setUseRecoveryAtLogin] = useState(false);
+  const [recoveryCode, setRecoveryCode] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [error, setError] = useState("");
+  const [ok, setOk] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  function switchMode(next: AuthMode) {
+    setMode(next);
+    setError("");
+    setOk("");
+    setMfaCode("");
+    setMfaRecovery("");
+    setUseRecoveryAtLogin(false);
+    setRecoveryCode("");
+    setNewPassword("");
+    setConfirmPassword("");
+    setCurrentPassword("");
+  }
+
+  async function handleLogin(e: FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      const res = await api<LoginResponse>("/api/auth/login", { method: "POST", body: { identifier, password } });
+      if (res.mfa_required && res.challenge_token) {
+        setChallengeToken(res.challenge_token);
+        setMfaCode("");
+        setMfaRecovery("");
+        setUseRecoveryAtLogin(false);
+        setMode("mfa");
+        setPassword("");
+        return;
+      }
+      onAuthenticated(res);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleMfaVerify(e: FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      const body = useRecoveryAtLogin
+        ? { challenge_token: challengeToken, recovery_code: mfaRecovery }
+        : { challenge_token: challengeToken, code: mfaCode };
+      const res = await api<AuthSession>("/api/auth/mfa/verify", { method: "POST", body });
+      onAuthenticated(res);
+    } catch (err) {
+      setError(errorMessage(err));
+      setMfaCode("");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleBootstrap(e: FormEvent) {
+    e.preventDefault();
+    if (bootForm.password !== bootForm.confirm) {
+      setError("Las contraseñas no coinciden.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      await api("/api/auth/bootstrap", {
+        method: "POST",
+        body: {
+          first_name: bootForm.first_name,
+          last_name: bootForm.last_name,
+          phone: bootForm.phone,
+          email: bootForm.email.trim() || undefined,
+          password: bootForm.password,
+        },
+      });
+      const me = await api<AuthSession>("/api/auth/me");
+      setOk("Cuenta propietaria creada.");
+      onAuthenticated(me);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleRecoverPassword(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    if (newPassword.length < 8) {
+      setError("La contraseña nueva debe tener al menos 8 caracteres.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError("Las contraseñas nuevas no coinciden.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await api<{ ok: boolean; message?: string }>("/api/auth/recover/password", {
+        method: "POST",
+        body: { identifier, recovery_code: recoveryCode, new_password: newPassword },
+      });
+      switchMode("login");
+      setOk(res.message || "Contraseña actualizada. Inicie sesión con su nueva contraseña.");
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleRecoverMfa(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    setSaving(true);
+    try {
+      const res = await api<{ ok: boolean; message?: string }>("/api/auth/recover/mfa", {
+        method: "POST",
+        body: { identifier, current_password: currentPassword, recovery_code: recoveryCode },
+      });
+      switchMode("login");
+      setOk(res.message || "MFA restablecido. Inicie sesión y configure un nuevo autenticador.");
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
-    <div className="settings">
-      <div className="page-header">
-        <div>
-          <p className="eyebrow">Sistema</p>
-          <h2 className="page-title">Configuración</h2>
-          <p className="page-lead">
-            Ajustes generales del panel. Las opciones de usuarios, roles y permisos se habilitarán
-            en etapas posteriores.
-          </p>
+    <div className="auth-shell">
+      <div className="auth-card card">
+        <div className="auth-brand">
+          <div className="brand-mark" aria-hidden="true"><span className="brand-mark__dot" /></div>
+          <div>
+            <span className="brand-name">MÍO MÍO</span>
+            <span className="brand-sub">CRM administrativo</span>
+          </div>
         </div>
-      </div>
 
-      <div className="settings-grid">
-        <section className="card panel" aria-labelledby="appearance-title">
-          <div className="panel__header">
-            <div>
-              <p className="eyebrow">Apariencia</p>
-              <h3 className="panel__title" id="appearance-title">Tema visual</h3>
-              <p className="panel__subtitle">
-                Personaliza la apariencia del panel. La preferencia se guarda en este dispositivo.
-              </p>
-            </div>
-          </div>
-          <div className="panel__body">
-            <ThemeSelector value={themeMode} resolved={resolvedTheme} onChange={onThemeChange} />
-
-            <div className="theme-previews" aria-hidden="true">
-              {THEME_OPTIONS.map((opt) => (
-                <div key={opt.value} className={`theme-preview theme-preview--${opt.value} ${themeMode === opt.value ? "theme-preview--active" : ""}`}>
-                  <div className="theme-preview__chrome">
-                    <span />
-                    <span />
-                    <span />
-                  </div>
-                  <div className="theme-preview__body">
-                    <div className="theme-preview__sidebar" />
-                    <div className="theme-preview__content">
-                      <div className="theme-preview__line theme-preview__line--title" />
-                      <div className="theme-preview__line" />
-                      <div className="theme-preview__card" />
-                    </div>
-                  </div>
-                  <span className="theme-preview__label">{opt.label}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        <section className="card panel" aria-labelledby="account-title">
-          <div className="panel__header">
-            <div>
-              <p className="eyebrow">Cuenta y acceso</p>
-              <h3 className="panel__title" id="account-title">Usuarios y permisos</h3>
-              <p className="panel__subtitle">
-                Estas opciones se habilitarán cuando el módulo de seguridad esté implementado.
-              </p>
-            </div>
-          </div>
-          <div className="panel__body">
-            <ul className="setting-list">
-              <li className="setting-row">
-                <div className="setting-row__info">
-                  <span className="setting-row__label">Gestión de usuarios</span>
-                  <span className="setting-row__desc">Crear y administrar cuentas del personal.</span>
-                </div>
-                <span className="pill pill--planned">Planificado</span>
-              </li>
-              <li className="setting-row">
-                <div className="setting-row__info">
-                  <span className="setting-row__label">Roles y permisos</span>
-                  <span className="setting-row__desc">Controlar el acceso por módulo y acción.</span>
-                </div>
-                <span className="pill pill--planned">Planificado</span>
-              </li>
-              <li className="setting-row">
-                <div className="setting-row__info">
-                  <span className="setting-row__label">Autenticación y MFA</span>
-                  <span className="setting-row__desc">Inicio de sesión seguro y verificación adicional.</span>
-                </div>
-                <span className="pill pill--planned">Planificado</span>
-              </li>
-            </ul>
-            <p className="setting-note">
-              Nota: no se configuran credenciales ni servicios externos desde esta pantalla.
+        {mode === "bootstrap" ? (
+          <>
+            <h1 className="auth-title">Configuración inicial</h1>
+            <p className="auth-lead">
+              No existen usuarios registrados. Crea la cuenta propietaria inicial. Este formulario solo está disponible mientras no haya usuarios.
             </p>
-          </div>
-        </section>
+            <FormSuccess message={ok} />
+            <ErrorBanner message={error} />
+            <form className="form" onSubmit={handleBootstrap}>
+              <div className="form-grid">
+                <label className="field"><span className="field__label">Nombres *</span><input className="input" value={bootForm.first_name} onChange={(e) => setBootForm({ ...bootForm, first_name: e.target.value })} required autoComplete="given-name" /></label>
+                <label className="field"><span className="field__label">Apellidos *</span><input className="input" value={bootForm.last_name} onChange={(e) => setBootForm({ ...bootForm, last_name: e.target.value })} required autoComplete="family-name" /></label>
+                <label className="field"><span className="field__label">Teléfono *</span><input className="input" value={bootForm.phone} onChange={(e) => setBootForm({ ...bootForm, phone: e.target.value })} required autoComplete="tel" /></label>
+                <label className="field"><span className="field__label">Email</span><input className="input" type="email" value={bootForm.email} onChange={(e) => setBootForm({ ...bootForm, email: e.target.value })} autoComplete="email" /></label>
+                <label className="field"><span className="field__label">Contraseña *</span><input className="input" type="password" value={bootForm.password} onChange={(e) => setBootForm({ ...bootForm, password: e.target.value })} minLength={8} required autoComplete="new-password" /></label>
+                <label className="field"><span className="field__label">Confirmar contraseña *</span><input className="input" type="password" value={bootForm.confirm} onChange={(e) => setBootForm({ ...bootForm, confirm: e.target.value })} minLength={8} required autoComplete="new-password" /></label>
+              </div>
+              <div className="form-actions">
+                <button type="submit" className="btn btn--primary" disabled={saving}>{saving ? "Creando..." : "Crear propietario"}</button>
+              </div>
+            </form>
+          </>
+        ) : mode === "mfa" ? (
+          <>
+            <h1 className="auth-title">Verificación en dos pasos</h1>
+            <p className="auth-lead">
+              Ingresa el código de 6 dígitos de tu aplicación autenticadora o usa un código de recuperación de un solo uso.
+            </p>
+            <ErrorBanner message={error} />
+            <form className="form" onSubmit={handleMfaVerify}>
+              {useRecoveryAtLogin ? (
+                <label className="field">
+                  <span className="field__label">Código de recuperación *</span>
+                  <input className="input mono" value={mfaRecovery} onChange={(e) => setMfaRecovery(e.target.value)} placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" required autoComplete="one-time-code" />
+                </label>
+              ) : (
+                <label className="field">
+                  <span className="field__label">Código TOTP *</span>
+                  <input className="input mono" inputMode="numeric" value={mfaCode} onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="123456" required autoComplete="one-time-code" />
+                </label>
+              )}
+              <div className="form-actions">
+                <button type="submit" className="btn btn--primary" disabled={saving}>{saving ? "Verificando..." : "Verificar"}</button>
+                <button type="button" className="btn btn--ghost" onClick={() => { setUseRecoveryAtLogin((v) => !v); setError(""); }} disabled={saving}>
+                  {useRecoveryAtLogin ? "Usar código TOTP" : "Usar código de recuperación"}
+                </button>
+              </div>
+            </form>
+            <div className="auth-footer">
+              <button type="button" className="link-btn" onClick={() => switchMode("login")}>Volver al inicio de sesión</button>
+            </div>
+          </>
+        ) : mode === "recover-password" ? (
+          <>
+            <h1 className="auth-title">Recuperar contraseña</h1>
+            <p className="auth-lead">Usa uno de tus códigos de recuperación de un solo uso. Se cerrarán todas las sesiones activas.</p>
+            <ErrorBanner message={error} />
+            <form className="form" onSubmit={handleRecoverPassword}>
+              <label className="field">
+                <span className="field__label">Teléfono o email *</span>
+                <input className="input" value={identifier} onChange={(e) => setIdentifier(e.target.value)} required autoComplete="username" />
+              </label>
+              <label className="field">
+                <span className="field__label">Código de recuperación *</span>
+                <input className="input mono" value={recoveryCode} onChange={(e) => setRecoveryCode(e.target.value)} required autoComplete="one-time-code" />
+              </label>
+              <label className="field">
+                <span className="field__label">Contraseña nueva *</span>
+                <input className="input" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} minLength={8} required autoComplete="new-password" />
+              </label>
+              <label className="field">
+                <span className="field__label">Confirmar contraseña nueva *</span>
+                <input className="input" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} minLength={8} required autoComplete="new-password" />
+              </label>
+              <div className="form-actions">
+                <button type="submit" className="btn btn--primary" disabled={saving}>{saving ? "Procesando..." : "Restablecer contraseña"}</button>
+                <button type="button" className="btn btn--ghost" onClick={() => switchMode("login")} disabled={saving}>Cancelar</button>
+              </div>
+            </form>
+          </>
+        ) : mode === "recover-mfa" ? (
+          <>
+            <h1 className="auth-title">Recuperar MFA</h1>
+            <p className="auth-lead">Ingresa tu contraseña actual y un código de recuperación de un solo uso para restablecer el autenticador. Se cerrarán todas las sesiones activas.</p>
+            <ErrorBanner message={error} />
+            <form className="form" onSubmit={handleRecoverMfa}>
+              <label className="field">
+                <span className="field__label">Teléfono o email *</span>
+                <input className="input" value={identifier} onChange={(e) => setIdentifier(e.target.value)} required autoComplete="username" />
+              </label>
+              <label className="field">
+                <span className="field__label">Contraseña actual *</span>
+                <input className="input" type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required autoComplete="current-password" />
+              </label>
+              <label className="field">
+                <span className="field__label">Código de recuperación *</span>
+                <input className="input mono" value={recoveryCode} onChange={(e) => setRecoveryCode(e.target.value)} required autoComplete="one-time-code" />
+              </label>
+              <div className="form-actions">
+                <button type="submit" className="btn btn--primary" disabled={saving}>{saving ? "Procesando..." : "Restablecer MFA"}</button>
+                <button type="button" className="btn btn--ghost" onClick={() => switchMode("login")} disabled={saving}>Cancelar</button>
+              </div>
+            </form>
+          </>
+        ) : (
+          <>
+            <h1 className="auth-title">Iniciar sesión</h1>
+            <p className="auth-lead">Accede con tu teléfono o email y contraseña. Tras 5 intentos fallidos la cuenta se bloquea por 15 minutos.</p>
+            <FormSuccess message={ok} />
+            <ErrorBanner message={error} />
+            <form className="form" onSubmit={handleLogin}>
+              <label className="field">
+                <span className="field__label">Teléfono o email *</span>
+                <input className="input" value={identifier} onChange={(e) => setIdentifier(e.target.value)} placeholder="owner@local.test o 70000001" required autoComplete="username" />
+              </label>
+              <label className="field">
+                <span className="field__label">Contraseña *</span>
+                <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
+              </label>
+              <div className="form-actions">
+                <button type="submit" className="btn btn--primary" disabled={saving}>{saving ? "Ingresando..." : "Ingresar"}</button>
+              </div>
+            </form>
+            <div className="auth-footer">
+              <button type="button" className="btn btn--ghost btn--small" onClick={onOpenPortal}>Soy cliente — ir al portal</button>
+              <button type="button" className="link-btn" onClick={() => switchMode("recover-password")}>Recuperar contraseña</button>
+              <button type="button" className="link-btn" onClick={() => switchMode("recover-mfa")}>Recuperar MFA</button>
+              {bootstrapped && (
+                <button type="button" className="link-btn" onClick={() => switchMode("bootstrap")}>
+                  ¿Primer uso? Crear propietario
+                </button>
+              )}
+            </div>
+          </>
+        )}
+
+        <div className="auth-theme">
+          <ThemeSelector value={themeMode} onChange={onThemeChange} />
+        </div>
       </div>
     </div>
   );
 }
-function Dashboard({
-  health,
-  healthError,
-  modules,
-  apiSource,
-  onNavigate,
+
+function PasswordChangeScreen({
+  user,
+  forced,
+  onDone,
+  onCancel,
+  onLogout,
+  themeMode,
+  onThemeChange,
 }: {
-  health: HealthResponse | null;
-  healthError: string;
-  modules: ModuleInfo[];
-  apiSource: "api" | "local";
-  onNavigate: (id: ModuleId) => void;
+  user: AuthSession["user"];
+  forced: boolean;
+  onDone: () => void;
+  onCancel?: () => void;
+  onLogout: () => void;
+  themeMode: ThemeMode;
+  onThemeChange: (mode: ThemeMode) => void;
 }) {
-  const apiStatus: "ok" | "error" | "loading" = health ? "ok" : healthError ? "error" : "loading";
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    if (newPassword.length < 8) {
+      setError("La contraseña nueva debe tener al menos 8 caracteres.");
+      return;
+    }
+    if (newPassword !== confirm) {
+      setError("Las contraseñas nuevas no coinciden.");
+      return;
+    }
+    if (newPassword === currentPassword) {
+      setError("La contraseña nueva debe ser distinta de la actual.");
+      return;
+    }
+    setSaving(true);
+    try {
+      await api("/api/auth/change-password", {
+        method: "POST",
+        body: { current_password: currentPassword, new_password: newPassword },
+      });
+      onDone();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
-    <div className="dashboard">
-      <div className="page-header">
-        <div>
-          <p className="eyebrow">Panel administrativo</p>
-          <h2 className="page-title">Inicio</h2>
-          <p className="page-lead">
-            Vista general del sistema. Desde aquí podrás acceder a los módulos del CRM a medida que
-            se habiliten.
-          </p>
+    <div className="auth-shell">
+      <div className="auth-card card">
+        <div className="auth-brand">
+          <div className="brand-mark" aria-hidden="true"><span className="brand-mark__dot" /></div>
+          <div>
+            <span className="brand-name">MÍO MÍO</span>
+            <span className="brand-sub">Seguridad de la cuenta</span>
+          </div>
         </div>
-      </div>
-
-      <div className="stats-grid">
-        <article className="card stat-card">
-          <div className="stat-card__top">
-            <span className="stat-card__label">Estado de la API</span>
-            <StatusBadge status={apiStatus} />
-          </div>
-          <p className="stat-card__value">
-            {health ? "Operativa" : healthError ? "No disponible" : "Verificando..."}
-          </p>
-          <p className="stat-card__meta">
-            {health
-              ? `Entorno: ${health.environment}`
-              : healthError
-                ? "No se pudo contactar al servidor."
-                : "Comprobando conexión con /api/health."}
-          </p>
-        </article>
-
-        <article className="card stat-card">
-          <div className="stat-card__top">
-            <span className="stat-card__label">Módulos del sistema</span>
-          </div>
-          <p className="stat-card__value">{modules.filter((m) => m.status === "active").length} de {modules.length}</p>
-          <p className="stat-card__meta">Módulos activos en esta versión.</p>
-        </article>
-
-        <article className="card stat-card">
-          <div className="stat-card__top">
-            <span className="stat-card__label">Datos de negocio</span>
-          </div>
-          <p className="stat-card__value">Sin datos</p>
-          <p className="stat-card__meta">
-            No hay clientes, pedidos ni ventas cargados. Los datos aparecerán cuando se habiliten los
-            módulos correspondientes.
-          </p>
-        </article>
-      </div>
-
-      <div className="content-grid">
-        <section className="card panel" aria-labelledby="system-status-title">
-          <div className="panel__header">
-            <div>
-              <p className="eyebrow">Sistema</p>
-              <h3 className="panel__title" id="system-status-title">Estado de conexión</h3>
-            </div>
-          </div>
-          <div className="panel__body">
-            <dl className="detail-list">
-              <div className="detail-list__row">
-                <dt>Aplicación</dt>
-                <dd>{health?.application ?? "MÍO MÍO CRM API"}</dd>
-              </div>
-              <div className="detail-list__row">
-                <dt>Estado</dt>
-                <dd>
-                  {health ? (
-                    <span className="inline-status inline-status--ok">
-                      <Icon name="check" size={16} />
-                      <span>{health.status === "ok" ? "Correcto" : health.status}</span>
-                    </span>
-                  ) : healthError ? (
-                    <span className="inline-status inline-status--error">
-                      <Icon name="alert" size={16} />
-                      <span>Error de conexión</span>
-                    </span>
-                  ) : (
-                    <span className="inline-status inline-status--muted">Comprobando...</span>
-                  )}
-                </dd>
-              </div>
-              <div className="detail-list__row">
-                <dt>Entorno</dt>
-                <dd className="value-capitalize">{health?.environment ?? "—"}</dd>
-              </div>
-              <div className="detail-list__row">
-                <dt>Última comprobación</dt>
-                <dd>{formatTimestamp(health?.timestamp)}</dd>
-              </div>
-              <div className="detail-list__row">
-                <dt>Origen de módulos</dt>
-                <dd>{apiSource === "api" ? "API" : "Configuración local"}</dd>
-              </div>
-            </dl>
-            {healthError && (
-              <p className="notice notice--error" role="status">
-                <span className="notice__icon" aria-hidden="true"><Icon name="alert" size={16} /></span>
-                <span>
-                  No se pudo obtener el estado de la API. Verifica que el servidor esté en ejecución.
-                  <span className="notice__detail">Detalle: {healthError}</span>
-                </span>
-              </p>
+        <h1 className="auth-title">{forced ? "Cambia tu contraseña" : "Cambiar contraseña"}</h1>
+        <p className="auth-lead">
+          {forced
+            ? `${user.first_name}, tu cuenta usa una contraseña temporal. Debes establecer una contraseña nueva para continuar.`
+            : "Ingresa tu contraseña actual y define una contraseña nueva de al menos 8 caracteres. Se cerrarán tus otras sesiones activas."}
+        </p>
+        <ErrorBanner message={error} />
+        <form className="form" onSubmit={handleSubmit}>
+          <label className="field">
+            <span className="field__label">Contraseña actual *</span>
+            <input className="input" type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required autoComplete="current-password" />
+          </label>
+          <label className="field">
+            <span className="field__label">Contraseña nueva *</span>
+            <input className="input" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} minLength={8} required autoComplete="new-password" />
+          </label>
+          <label className="field">
+            <span className="field__label">Confirmar contraseña nueva *</span>
+            <input className="input" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} minLength={8} required autoComplete="new-password" />
+          </label>
+          <div className="form-actions">
+            <button type="submit" className="btn btn--primary" disabled={saving}>{saving ? "Guardando..." : "Guardar contraseña"}</button>
+            {!forced && onCancel && (
+              <button type="button" className="btn btn--ghost" onClick={onCancel} disabled={saving}>Cancelar</button>
             )}
           </div>
-        </section>
+        </form>
+        <div className="auth-footer">
+          <button type="button" className="btn btn--ghost btn--small" onClick={onLogout}>Cerrar sesión</button>
+        </div>
+        <div className="auth-theme">
+          <ThemeSelector value={themeMode} onChange={onThemeChange} />
+        </div>
+      </div>
+    </div>
+  );
+}
 
-        <section className="card panel" aria-labelledby="modules-title">
-          <div className="panel__header">
-            <div>
-              <p className="eyebrow">Módulos</p>
-              <h3 className="panel__title" id="modules-title">Accesos del CRM</h3>
+function RecoveryCodesList({ codes, warning }: { codes: string[]; warning?: string }) {
+  return (
+    <div className="form form--boxed">
+      <p className="form__title">Códigos de recuperación</p>
+      {warning && <p className="field__hint">{warning}</p>}
+      <div className="code-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))", gap: 8, margin: "12px 0" }}>
+        {codes.map((c) => (
+          <code key={c} className="mono" style={{ padding: "6px 10px", border: "1px solid var(--border, #d0d5dd)", borderRadius: 6 }}>{c}</code>
+        ))}
+      </div>
+      <p className="field__hint">Guárdalos en un lugar seguro. Cada código es de un solo uso y no se volverá a mostrar.</p>
+    </div>
+  );
+}
+
+function MfaEnrollmentScreen({
+  onDone,
+  onLogout,
+  themeMode,
+  onThemeChange,
+}: {
+  onDone: (session: AuthSession) => void;
+  onLogout: () => void;
+  themeMode: ThemeMode;
+  onThemeChange: (mode: ThemeMode) => void;
+}) {
+  const [setup, setSetup] = useState<MfaSetupResponse | null>(null);
+  const [code, setCode] = useState("");
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function init() {
+      try {
+        const res = await api<MfaSetupResponse>("/api/auth/mfa/setup", { method: "POST", body: {} });
+        if (cancelled) return;
+        setSetup(res);
+      } catch (err) {
+        if (!cancelled) setError(errorMessage(err));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    init();
+    return () => { cancelled = true; };
+  }, []);
+
+  async function handleEnable(e: FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      const res = await api<RecoveryCodesResponse>("/api/auth/mfa/enable", { method: "POST", body: { code } });
+      setRecoveryCodes(res.recovery_codes);
+      setSetup(null);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleContinue() {
+    setSaving(true);
+    try {
+      const me = await api<AuthSession>("/api/auth/me");
+      onDone(me);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="auth-shell">
+      <div className="auth-card card">
+        <div className="auth-brand">
+          <div className="brand-mark" aria-hidden="true"><span className="brand-mark__dot" /></div>
+          <div>
+            <span className="brand-name">MÍO MÍO</span>
+            <span className="brand-sub">Seguridad de la cuenta</span>
+          </div>
+        </div>
+        <h1 className="auth-title">Configurar autenticación multifactor</h1>
+        <p className="auth-lead">
+          Las cuentas con privilegios administrativos requieren MFA TOTP. Configura una aplicación autenticadora (Google Authenticator, Microsoft Authenticator, 1Password, etc.).
+        </p>
+        <ErrorBanner message={error} />
+        {loading ? (
+          <Spinner label="Generando secreto MFA..." />
+        ) : recoveryCodes ? (
+          <>
+            <RecoveryCodesList codes={recoveryCodes} warning="Estos códigos sustituyen al segundo factor si pierdes tu autenticador." />
+            <div className="form-actions">
+              <button type="button" className="btn btn--primary" onClick={handleContinue} disabled={saving}>
+                {saving ? "Continuando..." : "Ya guardé mis códigos, continuar"}
+              </button>
+            </div>
+          </>
+        ) : setup ? (
+          <form className="form" onSubmit={handleEnable}>
+            <div className="form form--boxed">
+              <p className="form__title">1. Clave manual</p>
+              <p className="mono" style={{ wordBreak: "break-all", fontSize: 16 }}>{setup.secret}</p>
+              <p className="field__hint">Cuenta: {setup.account} · Emisor: {setup.issuer} · {setup.digits} dígitos / {setup.period}s</p>
+              <p className="field__hint" style={{ wordBreak: "break-all" }}>URI otpauth: <span className="mono">{setup.otpauth_url}</span></p>
+            </div>
+            <label className="field">
+              <span className="field__label">2. Código de verificación de 6 dígitos *</span>
+              <input className="input mono" inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="123456" required autoComplete="one-time-code" />
+            </label>
+            <div className="form-actions">
+              <button type="submit" className="btn btn--primary" disabled={saving || code.length !== 6}>
+                {saving ? "Activando..." : "Activar MFA"}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="form-actions">
+            <button type="button" className="btn btn--ghost" onClick={handleContinue} disabled={saving}>Reintentar / continuar</button>
+          </div>
+        )}
+        <div className="auth-footer">
+          <button type="button" className="btn btn--ghost btn--small" onClick={onLogout}>Cerrar sesión</button>
+        </div>
+        <div className="auth-theme">
+          <ThemeSelector value={themeMode} onChange={onThemeChange} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SecurityScreen({
+  session,
+  onClose,
+  onChangePassword,
+  onLogout,
+  onRefresh,
+}: {
+  session: AuthSession;
+  onClose: () => void;
+  onChangePassword: () => void;
+  onLogout: () => void;
+  onRefresh: () => void;
+}) {
+  const [sessions, setSessions] = useState<AdminSession[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [info, setInfo] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [setup, setSetup] = useState<MfaSetupResponse | null>(null);
+  const [setupCode, setSetupCode] = useState("");
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+  const [regenPassword, setRegenPassword] = useState("");
+  const [regenCode, setRegenCode] = useState("");
+  const [resetPassword, setResetPassword] = useState("");
+  const [resetRecoveryCode, setResetRecoveryCode] = useState("");
+
+  async function loadSessions() {
+    setLoading(true);
+    try {
+      const res = await api<{ sessions: AdminSession[] }>("/api/auth/sessions");
+      setSessions(res.sessions);
+      setError("");
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    api<{ sessions: AdminSession[] }>("/api/auth/sessions")
+      .then((res) => {
+        if (cancelled) return;
+        setSessions(res.sessions);
+        setError("");
+      })
+      .catch((err) => { if (!cancelled) setError(errorMessage(err)); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, []);
+
+  async function revokeSession(s: AdminSession) {
+    if (!window.confirm(s.current ? "¿Cerrar tu sesión actual?" : "¿Revocar esta sesión?")) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/api/auth/sessions/${s.id}/revoke`, { method: "POST", body: {} });
+      if (s.current) {
+        onLogout();
+        return;
+      }
+      setInfo("Sesión revocada.");
+      await loadSessions();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function revokeOthers() {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await api<{ ok: boolean; revoked: number }>("/api/auth/sessions/revoke-others", { method: "POST", body: {} });
+      setInfo(`Sesiones revocadas: ${res.revoked}.`);
+      await loadSessions();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function startSetup() {
+    setBusy(true);
+    setError("");
+    setInfo("");
+    try {
+      const res = await api<MfaSetupResponse>("/api/auth/mfa/setup", { method: "POST", body: {} });
+      setSetup(res);
+      setSetupCode("");
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmSetup(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const res = await api<RecoveryCodesResponse>("/api/auth/mfa/enable", { method: "POST", body: { code: setupCode } });
+      setSetup(null);
+      setRecoveryCodes(res.recovery_codes);
+      setInfo("MFA activado. Guarda tus códigos de recuperación.");
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function regenerateRecovery(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const res = await api<RecoveryCodesResponse>("/api/auth/mfa/recovery-codes/regenerate", {
+        method: "POST",
+        body: { current_password: regenPassword, code: regenCode },
+      });
+      setRecoveryCodes(res.recovery_codes);
+      setRegenPassword("");
+      setRegenCode("");
+      setInfo("Códigos de recuperación regenerados; los anteriores quedaron invalidados.");
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resetMfa(e: FormEvent) {
+    e.preventDefault();
+    if (!window.confirm("¿Restablecer MFA con un código de recuperación? Se revocarán tus otras sesiones.")) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api("/api/auth/mfa/reset", {
+        method: "POST",
+        body: { current_password: resetPassword, recovery_code: resetRecoveryCode },
+      });
+      setResetPassword("");
+      setResetRecoveryCode("");
+      setRecoveryCodes(null);
+      setInfo("MFA restablecido. Si tu rol lo exige, configura un nuevo autenticador.");
+      await loadSessions();
+      onRefresh();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const mfaEnabled = Boolean(session.user.mfa_enabled);
+
+  return (
+    <div className="auth-shell">
+      <div className="auth-card card" style={{ maxWidth: 820 }}>
+        <div className="auth-brand">
+          <div className="brand-mark" aria-hidden="true"><span className="brand-mark__dot" /></div>
+          <div>
+            <span className="brand-name">MÍO MÍO</span>
+            <span className="brand-sub">Seguridad de la cuenta</span>
+          </div>
+        </div>
+        <h1 className="auth-title">Seguridad</h1>
+        <p className="auth-lead">Sesiones activas, autenticación multifactor y recuperación para {session.user.first_name} {session.user.last_name}.</p>
+        <FormSuccess message={info} />
+        <ErrorBanner message={error} />
+
+        <div className="stack">
+          <div className="form form--boxed">
+            <p className="form__title">Sesiones activas</p>
+            {loading ? (
+              <Spinner label="Cargando sesiones..." />
+            ) : sessions.length === 0 ? (
+              <p className="field__hint">No hay sesiones activas.</p>
+            ) : (
+              <div className="table-wrap table-wrap--flush">
+                <table className="table">
+                  <thead><tr><th>Inicio</th><th>Última actividad</th><th>Expira</th><th>MFA</th><th>Dispositivo</th><th></th></tr></thead>
+                  <tbody>
+                    {sessions.map((s) => (
+                      <tr key={s.id}>
+                        <td>{formatDateTime(s.created_at)}{s.current ? " (actual)" : ""}</td>
+                        <td>{formatDateTime(s.last_seen_at ?? s.created_at)}</td>
+                        <td>{formatDateTime(s.expires_at)}</td>
+                        <td>{s.mfa_verified ? "Sí" : "No"}</td>
+                        <td className="small-text">{s.user_agent ? s.user_agent.slice(0, 60) : "—"}</td>
+                        <td><button type="button" className="btn btn--small btn--ghost" onClick={() => revokeSession(s)} disabled={busy}>Revocar</button></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <div className="form-actions">
+              <button type="button" className="btn btn--ghost btn--small" onClick={revokeOthers} disabled={busy}>Revocar todas las demás</button>
+              <button type="button" className="btn btn--ghost btn--small" onClick={onChangePassword}>Cambiar contraseña</button>
             </div>
           </div>
-          <div className="panel__body panel__body--flush">
-            <ul className="module-list">
-              {modules.map((mod) => (
-                <li key={mod.id} className="module-list__item">
-                  <button type="button" className="module-list__button" onClick={() => onNavigate(mod.id as ModuleId)}>
-                    <span className="module-list__icon" aria-hidden="true">
-                      <Icon name={mod.id} />
-                    </span>
-                    <span className="module-list__content">
-                      <span className="module-list__name">{mod.name}</span>
-                      <span className="module-list__desc">{mod.description}</span>
-                    </span>
-                    <span className="module-list__meta">
-                      <span className={`pill pill--${mod.status}`}>
-                        {mod.status === "active" ? "Activo" : "Planificado"}
-                      </span>
-                      <span className="module-list__arrow" aria-hidden="true">
-                        <Icon name="arrow" size={16} />
-                      </span>
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-      </div>
 
-      <p className="footnote">MÍO MÍO CRM — MVP en construcción. Este panel no muestra datos ficticios de negocio.</p>
+          <div className="form form--boxed">
+            <p className="form__title">Autenticación multifactor (MFA TOTP)</p>
+            <p className="field__hint">Estado: {mfaEnabled ? "Activada" : "Desactivada"}. Las cuentas con privilegios administrativos deben mantenerla activa.</p>
+            {recoveryCodes && <RecoveryCodesList codes={recoveryCodes} />}
+            {setup ? (
+              <form className="form" onSubmit={confirmSetup}>
+                <p className="mono" style={{ wordBreak: "break-all", fontSize: 16 }}>{setup.secret}</p>
+                <p className="field__hint" style={{ wordBreak: "break-all" }}>URI otpauth: <span className="mono">{setup.otpauth_url}</span></p>
+                <label className="field">
+                  <span className="field__label">Código de verificación de 6 dígitos *</span>
+                  <input className="input mono" inputMode="numeric" value={setupCode} onChange={(e) => setSetupCode(e.target.value.replace(/\D/g, "").slice(0, 6))} required autoComplete="one-time-code" />
+                </label>
+                <div className="form-actions">
+                  <button type="submit" className="btn btn--primary" disabled={busy || setupCode.length !== 6}>Activar MFA</button>
+                  <button type="button" className="btn btn--ghost" onClick={() => setSetup(null)} disabled={busy}>Cancelar</button>
+                </div>
+              </form>
+            ) : !mfaEnabled ? (
+              <div className="form-actions">
+                <button type="button" className="btn btn--primary btn--small" onClick={startSetup} disabled={busy}>Activar MFA</button>
+              </div>
+            ) : (
+              <>
+                <form className="form" onSubmit={regenerateRecovery}>
+                  <p className="form__title">Regenerar códigos de recuperación</p>
+                  <div className="form-grid">
+                    <label className="field"><span className="field__label">Contraseña actual *</span><input className="input" type="password" value={regenPassword} onChange={(e) => setRegenPassword(e.target.value)} required autoComplete="current-password" /></label>
+                    <label className="field"><span className="field__label">Código TOTP actual *</span><input className="input mono" inputMode="numeric" value={regenCode} onChange={(e) => setRegenCode(e.target.value.replace(/\D/g, "").slice(0, 6))} required autoComplete="one-time-code" /></label>
+                  </div>
+                  <div className="form-actions">
+                    <button type="submit" className="btn btn--ghost btn--small" disabled={busy}>Regenerar códigos</button>
+                  </div>
+                </form>
+                <form className="form" onSubmit={resetMfa}>
+                  <p className="form__title">Restablecer MFA con código de recuperación</p>
+                  <div className="form-grid">
+                    <label className="field"><span className="field__label">Contraseña actual *</span><input className="input" type="password" value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} required autoComplete="current-password" /></label>
+                    <label className="field"><span className="field__label">Código de recuperación *</span><input className="input mono" value={resetRecoveryCode} onChange={(e) => setResetRecoveryCode(e.target.value)} required autoComplete="one-time-code" /></label>
+                  </div>
+                  <div className="form-actions">
+                    <button type="submit" className="btn btn--ghost btn--small" disabled={busy}>Restablecer MFA</button>
+                  </div>
+                </form>
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className="auth-footer">
+          <button type="button" className="btn btn--primary btn--small" onClick={onClose}>Volver al CRM</button>
+          <button type="button" className="btn btn--ghost btn--small" onClick={onLogout}>Cerrar sesión</button>
+        </div>
+      </div>
     </div>
   );
 }
 
 export default function App() {
-  const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [healthError, setHealthError] = useState("");
-  const [modules, setModules] = useState<ModuleInfo[]>(MODULES);
-  const [apiSource, setApiSource] = useState<"api" | "local">("local");
-  const [activeModule, setActiveModule] = useState<ModuleId>("dashboard");
-  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => getStoredTheme());
   const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(() => getSystemTheme());
   const resolvedTheme: ResolvedTheme = themeMode === "system" ? systemTheme : themeMode;
+
+  const [portalMode, setPortalMode] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    const path = window.location.pathname.replace(/\/+$/, "");
+    return path.endsWith("/portal") || window.location.search.includes("portal=1") || window.location.hash === "#portal";
+  });
+
+  const [checking, setChecking] = useState(true);
+  const [bootstrapped, setBootstrapped] = useState(true);
+  const [auth, setAuth] = useState<AuthSession | null>(null);
+  const [authError, setAuthError] = useState("");
+  const [health, setHealth] = useState<HealthInfo | null>(null);
+  const [healthError, setHealthError] = useState(false);
+
+  const [activeModule, setActiveModule] = useState<ModuleId>("dashboard");
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [passwordChangeOpen, setPasswordChangeOpen] = useState(false);
+  const [securityOpen, setSecurityOpen] = useState(false);
+  const [toast, setToast] = useState<ToastState | null>(null);
 
   function handleThemeChange(mode: ThemeMode) {
     setThemeMode(mode);
@@ -490,12 +949,10 @@ export default function App() {
     }
   }
 
-  // Apply theme on mount / when values change (no setState inside effect)
   useEffect(() => {
     applyTheme(themeMode, resolvedTheme);
   }, [themeMode, resolvedTheme]);
 
-  // Listen for system changes when in "system" mode
   useEffect(() => {
     if (themeMode !== "system") return;
     const mql = window.matchMedia("(prefers-color-scheme: dark)");
@@ -508,7 +965,6 @@ export default function App() {
     return () => mql.removeEventListener("change", handler);
   }, [themeMode]);
 
-  // Close mobile nav on Escape
   useEffect(() => {
     if (!mobileNavOpen) return;
     function onKeyDown(e: KeyboardEvent) {
@@ -519,40 +975,195 @@ export default function App() {
   }, [mobileNavOpen]);
 
   useEffect(() => {
-    let cancelled = false;
-    async function load() {
-      try {
-        const [healthRes, modulesRes] = await Promise.all([fetch("/api/health"), fetch("/api/modules")]);
-        if (!healthRes.ok) throw new Error(`HTTP ${healthRes.status}`);
-        const healthData = (await healthRes.json()) as HealthResponse;
-        if (cancelled) return;
-        setHealth(healthData);
-        setHealthError("");
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast(null), 5000);
+    return () => window.clearTimeout(id);
+  }, [toast]);
 
-        if (modulesRes.ok) {
-          const modulesData = (await modulesRes.json()) as { modules?: ModuleInfo[] };
-          if (!cancelled && Array.isArray(modulesData.modules) && modulesData.modules.length > 0) {
-            setModules(modulesData.modules);
-            setApiSource("api");
+  useEffect(() => {
+    let cancelled = false;
+    api<HealthInfo>("/api/health")
+      .then((res) => { if (!cancelled) { setHealth(res); setHealthError(false); } })
+      .catch(() => { if (!cancelled) { setHealth(null); setHealthError(true); } });
+    return () => { cancelled = true; };
+  }, [auth, portalMode]);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function init() {
+      setChecking(true);
+      setAuthError("");
+      try {
+        const status = await api<{ bootstrapped: boolean }>("/api/auth/status");
+        if (cancelled) return;
+        setBootstrapped(Boolean(status.bootstrapped));
+        if (status.bootstrapped) {
+          try {
+            const me = await api<AuthSession>("/api/auth/me");
+            if (cancelled) return;
+            setAuth(me);
+          } catch {
+            if (cancelled) return;
+            setAuth(null);
           }
+        } else {
+          setAuth(null);
         }
       } catch (err) {
-        if (cancelled) return;
-        const message = err instanceof Error ? err.message : "Error desconocido";
-        setHealthError(message);
+        if (!cancelled) setAuthError(errorMessage(err));
+      } finally {
+        if (!cancelled) setChecking(false);
       }
     }
-    load();
+    init();
     return () => { cancelled = true; };
   }, []);
 
-  const active = modules.find((m) => m.id === activeModule) ?? MODULES[0];
-  const pageTitle = active.name;
+  function notify(message: string, tone: Tone = "success") {
+    setToast({ id: Date.now(), message, tone });
+  }
+
+  function can(permission: string): boolean {
+    if (!auth) return false;
+    const perms = auth.permissions ?? [];
+    return permission.split("|").some((p) => perms.includes(p.trim()));
+  }
+
+  async function handleLogout() {
+    try {
+      await api("/api/auth/logout", { method: "POST", body: {} });
+    } catch {
+      /* ignore */
+    }
+    setAuth(null);
+    setActiveModule("dashboard");
+    setMobileNavOpen(false);
+    setPasswordChangeOpen(false);
+    setSecurityOpen(false);
+  }
+
+  function handlePasswordChanged() {
+    setAuth((prev) => (prev ? { ...prev, user: { ...prev.user, must_change_password: false } } : prev));
+    setPasswordChangeOpen(false);
+    notify("Contraseña actualizada correctamente.");
+  }
+
+  async function refreshSession() {
+    try {
+      const me = await api<AuthSession>("/api/auth/me");
+      setAuth(me);
+    } catch {
+      setAuth(null);
+      setSecurityOpen(false);
+    }
+  }
 
   function handleNavigate(id: ModuleId) {
     setActiveModule(id);
     setMobileNavOpen(false);
   }
+
+  function closePortal() {
+    setPortalMode(false);
+    try {
+      const path = window.location.pathname.replace(/\/portal\/?$/, "") || "/";
+      window.history.replaceState(null, "", path);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  if (portalMode) {
+    return (
+      <>
+        <Portal onExit={closePortal} />
+        {toast && <Toast message={toast.message} tone={toast.tone} onDismiss={() => setToast(null)} />}
+      </>
+    );
+  }
+
+  if (checking) {
+    return (
+      <div className="auth-shell">
+        <Spinner label="Cargando CRM..." />
+      </div>
+    );
+  }
+
+  if (!auth) {
+    return (
+      <div className="app app--auth">
+        {authError && (
+          <div className="auth-error-wrap">
+            <ErrorBanner message={`No se pudo conectar con la API del CRM: ${authError}. Verifica que el worker esté ejecutándose en el puerto 8788.`} />
+          </div>
+        )}
+        <AuthScreen
+          bootstrapped={bootstrapped}
+          onAuthenticated={(session) => { setAuth(session); setActiveModule("dashboard"); setBootstrapped(true); setPasswordChangeOpen(false); setSecurityOpen(false); }}
+          onOpenPortal={() => setPortalMode(true)}
+          themeMode={themeMode}
+          onThemeChange={handleThemeChange}
+        />
+        {toast && <Toast message={toast.message} tone={toast.tone} onDismiss={() => setToast(null)} />}
+      </div>
+    );
+  }
+
+  if (auth.user.must_change_password) {
+    return (
+      <PasswordChangeScreen
+        user={auth.user}
+        forced
+        onDone={handlePasswordChanged}
+        onLogout={handleLogout}
+        themeMode={themeMode}
+        onThemeChange={handleThemeChange}
+      />
+    );
+  }
+
+  if (auth.mfa_enrollment_required) {
+    return (
+      <MfaEnrollmentScreen
+        onDone={(session) => { setAuth(session); setSecurityOpen(false); notify("MFA activado correctamente."); }}
+        onLogout={handleLogout}
+        themeMode={themeMode}
+        onThemeChange={handleThemeChange}
+      />
+    );
+  }
+
+  if (passwordChangeOpen) {
+    return (
+      <PasswordChangeScreen
+        user={auth.user}
+        forced={false}
+        onDone={handlePasswordChanged}
+        onCancel={() => setPasswordChangeOpen(false)}
+        onLogout={handleLogout}
+        themeMode={themeMode}
+        onThemeChange={handleThemeChange}
+      />
+    );
+  }
+
+  if (securityOpen) {
+    return (
+      <SecurityScreen
+        session={auth}
+        onClose={() => setSecurityOpen(false)}
+        onChangePassword={() => { setSecurityOpen(false); setPasswordChangeOpen(true); }}
+        onLogout={handleLogout}
+        onRefresh={refreshSession}
+      />
+    );
+  }
+
+  const allowedNav = NAV_ITEMS.filter((item) => !item.permission || can(item.permission));
+  const activeItem = allowedNav.find((item) => item.id === activeModule) ?? allowedNav[0];
+  const currentId: ModuleId = activeItem.id;
+  const moduleProps = { can, notify, user: auth.user };
 
   return (
     <div className="app">
@@ -561,9 +1172,7 @@ export default function App() {
       <aside className={`sidebar ${mobileNavOpen ? "sidebar--open" : ""}`}>
         <div className="sidebar__inner">
           <div className="sidebar__brand">
-            <div className="brand-mark" aria-hidden="true">
-              <span className="brand-mark__dot" />
-            </div>
+            <div className="brand-mark" aria-hidden="true"><span className="brand-mark__dot" /></div>
             <div className="brand-text">
               <span className="brand-name">MÍO MÍO</span>
               <span className="brand-sub">CRM</span>
@@ -574,19 +1183,16 @@ export default function App() {
             <p className="sidebar__section-label">Gestión</p>
             <nav className="nav" id="sidebar-nav" aria-label="Módulos del CRM">
               <ul className="nav__list">
-                {NAV_ITEMS.map((item) => (
+                {allowedNav.map((item) => (
                   <li key={item.id}>
                     <button
                       type="button"
-                      className={`nav__item ${activeModule === item.id ? "nav__item--active" : ""}`}
+                      className={`nav__item ${currentId === item.id ? "nav__item--active" : ""}`}
                       onClick={() => handleNavigate(item.id)}
-                      aria-current={activeModule === item.id ? "page" : undefined}
+                      aria-current={currentId === item.id ? "page" : undefined}
                     >
                       <span className="nav__icon" aria-hidden="true"><Icon name={item.icon} /></span>
                       <span className="nav__label">{item.label}</span>
-                      {item.id !== "dashboard" && item.id !== "settings" && (
-                        <span className="nav__tag">Pronto</span>
-                      )}
                     </button>
                   </li>
                 ))}
@@ -597,13 +1203,13 @@ export default function App() {
           <div className="sidebar__footer">
             <div className="sidebar__theme-compact">
               <p className="sidebar__section-label">Apariencia</p>
-              <ThemeSelector value={themeMode} resolved={resolvedTheme} onChange={handleThemeChange} compact />
+              <ThemeSelector value={themeMode} onChange={handleThemeChange} />
             </div>
             <div className="sidebar__env">
               <span className="sidebar__env-label">Entorno</span>
               <span className="sidebar__env-value">{health?.environment ?? "development"}</span>
             </div>
-            <p className="sidebar__version">Versión inicial</p>
+            <p className="sidebar__version">MVP local · {formatDateTime(health?.timestamp ?? new Date().toISOString())}</p>
           </div>
         </div>
       </aside>
@@ -628,35 +1234,52 @@ export default function App() {
             <div className="topbar__breadcrumb">
               <span className="topbar__breadcrumb-root">MÍO MÍO CRM</span>
               <span className="topbar__breadcrumb-sep" aria-hidden="true">/</span>
-              <span className="topbar__breadcrumb-current">{pageTitle}</span>
+              <span className="topbar__breadcrumb-current">{activeItem.label}</span>
             </div>
           </div>
           <div className="topbar__right">
-            <span className="topbar__env-pill">
+            <span className="topbar__env-pill" title="Estado de la API">
               <span className={`topbar__env-dot topbar__env-dot--${health ? "ok" : healthError ? "error" : "loading"}`} aria-hidden="true" />
-              <span className="topbar__env-text">
-                {health ? "API conectada" : healthError ? "API sin conexión" : "Conectando..."}
-              </span>
+              <span className="topbar__env-text">{health ? "API conectada" : healthError ? "API sin conexión" : "Conectando..."}</span>
             </span>
+            <div className="user-chip">
+              <span className="user-chip__avatar" aria-hidden="true">{auth.user.first_name.slice(0, 1)}{auth.user.last_name.slice(0, 1)}</span>
+              <span className="user-chip__info">
+                <span className="user-chip__name">{auth.user.first_name} {auth.user.last_name}</span>
+                <span className="user-chip__role">{auth.user.role_name || auth.user.role_code}</span>
+              </span>
+            </div>
+            <button type="button" className="btn btn--ghost btn--small" onClick={() => setSecurityOpen(true)} title="Seguridad de mi cuenta">
+              <Icon name="key" size={16} /> <span className="hide-sm">Seguridad</span>
+            </button>
+            <button type="button" className="btn btn--ghost btn--small" onClick={handleLogout} title="Cerrar sesión">
+              <Icon name="logout" size={16} /> <span className="hide-sm">Salir</span>
+            </button>
           </div>
         </header>
 
         <main id="main-content" className="content" tabIndex={-1}>
-          {activeModule === "dashboard" ? (
+          {currentId === "dashboard" && (
             <Dashboard
-              health={health}
-              healthError={healthError}
-              modules={modules}
-              apiSource={apiSource}
-              onNavigate={handleNavigate}
+              onNavigate={(id) => {
+                const target = NAV_ITEMS.find((item) => item.id === id);
+                if (target) handleNavigate(target.id);
+              }}
+              can={can}
             />
-          ) : activeModule === "settings" ? (
-            <SettingsView themeMode={themeMode} resolvedTheme={resolvedTheme} onThemeChange={handleThemeChange} />
-          ) : (
-            <ModulePlaceholder module={active} />
           )}
+          {currentId === "customers" && <Customers {...moduleProps} />}
+          {currentId === "catalog" && <Catalog {...moduleProps} />}
+          {currentId === "sales" && <Sales {...moduleProps} />}
+          {currentId === "cash" && <Cash {...moduleProps} />}
+          {currentId === "reports" && <Reports />}
+          {currentId === "club" && <Club {...moduleProps} />}
+          {currentId === "notifications" && <Notifications {...moduleProps} />}
+          {currentId === "settings" && <Settings {...moduleProps} />}
         </main>
       </div>
+
+      {toast && <Toast message={toast.message} tone={toast.tone} onDismiss={() => setToast(null)} />}
     </div>
   );
 }
