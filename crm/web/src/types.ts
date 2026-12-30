@@ -17,11 +17,49 @@ export type AuthUser = {
   email: string | null;
   role_code: RoleCode;
   role_name?: string;
+  must_change_password?: boolean;
+  mfa_enabled?: boolean;
 };
 
 export type AuthSession = {
   user: AuthUser;
   permissions: string[];
+  mfa_enrollment_required?: boolean;
+};
+
+export type LoginResponse = AuthSession & {
+  ok: boolean;
+  mfa_required?: boolean;
+  challenge_token?: string;
+  expires_in_minutes?: number;
+  methods?: string[];
+};
+
+export type MfaSetupResponse = {
+  ok: boolean;
+  secret: string;
+  otpauth_url: string;
+  issuer: string;
+  account: string;
+  digits: number;
+  period: number;
+};
+
+export type RecoveryCodesResponse = {
+  ok: boolean;
+  recovery_codes: string[];
+  recovery_codes_count: number;
+  warning: string;
+};
+
+export type AdminSession = {
+  id: string;
+  created_at: string;
+  last_seen_at: string | null;
+  expires_at: string;
+  user_agent: string | null;
+  mfa_verified: boolean;
+  current?: boolean;
 };
 
 export type Customer = {
@@ -140,6 +178,59 @@ export type OrderItem = {
   unit_price_bob: number;
   quantity: number;
   line_total_bob: number;
+  category_code?: string | null;
+};
+
+export type OrderExchangeItem = {
+  id: string;
+  exchange_id?: string;
+  line_order?: number;
+  order_item_id: string;
+  original_variant_id: string;
+  original_product_name: string;
+  original_variant_label: string | null;
+  original_unit_price_bob: number;
+  replacement_variant_id: string;
+  replacement_product_name: string;
+  replacement_variant_label: string | null;
+  replacement_unit_price_bob: number;
+  quantity: number;
+  price_difference_bob: number;
+};
+
+export type OrderExchange = {
+  id: string;
+  exchange_number: string;
+  order_id: string;
+  order_number?: string;
+  customer_id?: string;
+  status: "pending" | "completed" | "rejected" | string;
+  price_difference_bob: number;
+  shipping_fee_bob: number;
+  total_due_bob: number;
+  payment_status: "pending" | "received" | "verified" | "rejected" | "not_required" | string;
+  payment_method: "cash" | "qr" | string | null;
+  payment_amount_bob?: number | null;
+  payment_reference: string | null;
+  payment_notes?: string | null;
+  payment_rejection_reason?: string | null;
+  reason: string | null;
+  rejection_reason: string | null;
+  created_by_user_id?: string | null;
+  created_by_name?: string | null;
+  completed_by_name?: string | null;
+  payment_verified_by_name?: string | null;
+  created_at: string;
+  updated_at?: string;
+  completed_at?: string | null;
+  rejected_at?: string | null;
+  payment_received_at?: string | null;
+  payment_verified_at?: string | null;
+  payment_rejected_at?: string | null;
+  customer_ci?: string;
+  customer_first_name?: string;
+  customer_last_name?: string;
+  items?: OrderExchangeItem[];
 };
 
 export type Payment = {
@@ -186,12 +277,57 @@ export type Coupon = {
   customer_last_name?: string;
 };
 
+export type OrderDeliveryEvent = {
+  id: string;
+  delivery_id: string;
+  event_type: "registered" | "preparing" | "dispatched" | "delivered" | "observation" | "incident" | string;
+  status_before: string | null;
+  status_after: string | null;
+  actor_user_id?: string | null;
+  actor_name?: string | null;
+  notes: string | null;
+  created_at: string;
+};
+
+export type OrderDelivery = {
+  id: string;
+  delivery_number: string;
+  order_id: string;
+  order_number?: string;
+  order_status?: string;
+  customer_id?: string;
+  status: "pending" | "preparing" | "dispatched" | "delivered" | string;
+  observations: string | null;
+  has_incident: number;
+  created_by_user_id?: string | null;
+  prepared_by_user_id?: string | null;
+  dispatched_by_user_id?: string | null;
+  delivered_by_user_id?: string | null;
+  created_by_name?: string | null;
+  prepared_by_name?: string | null;
+  dispatched_by_name?: string | null;
+  delivered_by_name?: string | null;
+  created_at: string;
+  updated_at?: string;
+  prepared_at?: string | null;
+  dispatched_at?: string | null;
+  delivered_at?: string | null;
+  event_count?: number;
+  incident_count?: number;
+  customer_ci?: string;
+  customer_first_name?: string;
+  customer_last_name?: string;
+  events?: OrderDeliveryEvent[];
+};
+
 export type OrderDetail = {
   order: Order;
   items: OrderItem[];
   payments: Payment[];
   reservation: Reservation | null;
   coupon: Coupon | null;
+  exchanges: OrderExchange[];
+  delivery: OrderDelivery | null;
 };
 
 export type CashSession = {

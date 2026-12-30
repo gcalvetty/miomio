@@ -225,5 +225,6 @@ customerRoutes.get("/:id/orders/:orderId", requirePerm("customers.read"), requir
   await processExpirations(c.env.DB);
   const detail = await loadOrderDetail(c.env.DB, c.req.param("orderId"), customerId);
   if (!detail) throw new ApiError(404, "Orden no encontrada para este cliente");
+  if (!c.get("permissions").has("deliveries.read")) detail.delivery = null;
   return c.json(detail);
 });

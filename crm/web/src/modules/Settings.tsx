@@ -41,7 +41,7 @@ export default function Settings({ can, notify }: ModuleProps) {
   const [version, reload] = useReload();
   const settingsKey = `settings::${version}`;
   const [loadedSettingsKey, setLoadedSettingsKey] = useState<string | null>(null);
-  const settingsLoading = loadedSettingsKey !== settingsKey;
+  const settingsLoading = canSettings && loadedSettingsKey !== settingsKey;
 
   // Users
   const [users, setUsers] = useState<AppUser[]>([]);
@@ -71,6 +71,7 @@ export default function Settings({ can, notify }: ModuleProps) {
 
   useEffect(() => {
     let cancelled = false;
+    if (!canSettings) return;
     api<{ settings: Record<string, unknown> }>("/api/settings")
       .then((res) => {
         if (cancelled) return;
@@ -86,7 +87,7 @@ export default function Settings({ can, notify }: ModuleProps) {
       .catch((err) => { if (!cancelled) setSettingsError(errorMessage(err)); })
       .finally(() => { if (!cancelled) setLoadedSettingsKey(settingsKey); });
     return () => { cancelled = true; };
-  }, [settingsKey]);
+  }, [settingsKey, canSettings]);
 
   useEffect(() => {
     if (tab !== "users" || !canUsers) return;
@@ -163,7 +164,7 @@ export default function Settings({ can, notify }: ModuleProps) {
       });
       setUserForm({ first_name: "", last_name: "", phone: "", email: "", password: "", role_code: "sales_staff", status: "active" });
       setShowCreateUser(false);
-      notify("Usuario creado. Debe cambiar su contraseña en el primer ingreso (pendiente de flujo dedicado).");
+      notify("Usuario creado. Debe cambiar su contraseña en el primer ingreso.");
       reload();
     } catch (err) {
       setUserCreateError(errorMessage(err));

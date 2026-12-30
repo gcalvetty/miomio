@@ -1,9 +1,18 @@
 # Documento maestro de reglas --- MÍO MÍO CRM
 
-**Versión documental:** 1.0\
+**Versión documental:** 1.4\
 **Fecha de consolidación:** 25 de diciembre de 2026\
+**Última actualización:** 29 de diciembre de 2026\
 **Estado:** consolidación documental; no constituye evidencia de
-implementación.
+implementación. La actualización 1.1 incorporó las decisiones aprobadas
+del módulo de entregas sin modificar el inventario de reglas; la 1.2
+mantuvo las reglas y remitió el estado técnico, las pruebas y las
+migraciones a `README.md` y `REGISTRO_DE_DECISIONES.md`; la 1.3 incorporó
+las decisiones D-34 y D-35 sobre cancelaciones y `/fulfill`; la 1.4
+mantiene sin cambios el inventario de reglas y remite el estado y la
+evidencia de E2 (Seguridad y Acceso) a `README.md`,
+`MATRIZ_DE_SEGURIDAD.md`, `MATRIZ_DE_PERMISOS.md` y
+`REGISTRO_DE_DECISIONES.md`.
 
 ## 1. Propósito y alcance
 
@@ -521,7 +530,9 @@ verificación técnica requiere pruebas y evidencia.
 
 ### Ventas, pagos y reservas
 
--   No se admiten cancelaciones solicitadas por el cliente.
+-   El cliente no puede cancelar órdenes y `sales_staff` no tiene
+    permisos para cancelar. `owner`, `superadmin` y `admin_general`
+    pueden gestionar excepciones.
 -   Productos seleccionados impagos se liberan como máximo a los 15
     minutos; sin extensiones y con dos recordatorios.
 -   Pagos permitidos: efectivo y QR. No transferencias.
@@ -535,6 +546,40 @@ verificación técnica requiere pruebas y evidencia.
     segundo envío; un cambio por compra.
 -   Diferenciar abonos de pagos verificados. Recibos internos no son
     facturas fiscales.
+
+### Entregas
+
+-   Una entrega por orden.
+-   Solo las órdenes `paid` pueden iniciar una entrega.
+-   Estados: `pending`, `preparing`, `dispatched` y `delivered`; el
+    despacho es opcional.
+-   Listado, detalle y seguimiento mediante bitácora de eventos inmutable;
+    se registran responsable, fecha/hora y observaciones internas.
+-   Confirmar la entrega cambia la orden de `paid` a `fulfilled`; la
+    actualización de entrega, evento y orden es atómica.
+-   Si una entrega ya fue despachada, no se permite cancelarla desde el
+    CRM sin una política específica aprobada. No se elimina ni altera el
+    historial de entregas.
+-   El endpoint `/fulfill` se mantiene temporalmente por compatibilidad;
+    no debe convertirse en una vía alternativa para confirmar entregas.
+    La confirmación corresponde al flujo de entregas mediante el estado
+    `delivered`; se mantienen los controles de permisos, auditoría y
+    transacciones. Su posible eliminación se evaluará posteriormente,
+    verificando primero que no existan dependencias.
+-   Notificaciones exclusivamente internas.
+-   Integración dentro del módulo Ventas.
+-   Las observaciones internas no son visibles para clientes.
+-   Permisos: `owner`, `superadmin` y `admin_general` tienen
+    `deliveries.read` y `deliveries.write`; `sales_staff` únicamente
+    `deliveries.read` y no tendrá `deliveries.write`.
+-   Límites: no incorpora tarifas, transportistas, entregas parciales,
+    reprogramaciones, devoluciones, comprobantes no aprobados,
+    movimientos adicionales de inventario ni reconocimiento automático de
+    ventas; no modifica importes ni pagos.
+
+El detalle de permisos, implementación técnica y evidencia consta en
+`MATRIZ_DE_PERMISOS.md`; las decisiones en `REGISTRO_DE_DECISIONES.md`
+(D-31 a D-35) y el estado de migraciones en `README.md`.
 
 ### MÍO MÍO CLUB
 
@@ -659,3 +704,18 @@ El inventario queda consolidado como base de trabajo. No se declara
 recuperación íntegra de todos los textos originales. Los vacíos
 históricos permanecen visibles para evitar reconstrucciones presentadas
 falsamente como originales.
+
+## 10. Estado de ejecución de E2 (29/12/2026)
+
+La versión documental 1.4 no modifica el inventario de reglas ni su
+recuento. Registra que E2 (Seguridad y Acceso) fue ejecutada en entorno
+local con controles de autenticación administrativa, MFA TOTP, códigos de
+recuperación, sesiones revocables, RBAC anti-escalada, auditoría
+append-only, separación del portal de clientes y endurecimiento de
+cabeceras/CSRF. La evidencia reportada por OpenCode (suite aislada 78/78
+PASS, build/lint y dry-run PASS) consta en `README.md`,
+`MATRIZ_DE_SEGURIDAD.md`, `MATRIZ_DE_PERMISOS.md` y
+`REGISTRO_DE_DECISIONES.md`; no constituye auditoría independiente ni
+autoriza producción. Las reglas pendientes o en conflicto (028, 032, 041,
+053, 062, 063–065 y las reglas sin texto completo) permanecen en su estado
+documental sin resolución por inferencia.

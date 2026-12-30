@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import { requireAuth, requirePerm } from "./auth";
+import { requireAnyPerm, requireAuth, requirePerm } from "./auth";
 import { ApiError, AppEnv, audit, nowIso, readJsonBody, safeJson } from "./util";
 import { processExpirations } from "./sales";
 import { getOpenCashSession } from "./util";
@@ -52,8 +52,8 @@ export const auditRoutes = new Hono<AppEnv>();
 auditRoutes.use("*", requireAuth);
 
 auditRoutes.get("/", requirePerm("audit.read"), async (c) => {
-  const limit = Math.min(Number(c.req.query("limit") ?? 100) || 100, 500);
-  const entityType = String(c.req.query("entity_type") ?? "").trim();
+  const limit = Math.max(1, Math.min(Number(c.req.query("limit") ?? 100) || 100, 500));
+  const entityType = String(c.req.query("entity_type") ?? "").trim().slice(0, 80);
   const clauses = ["1 = 1"];
   const params: any[] = [];
   if (entityType) { clauses.push("a.entity_type = ?"); params.push(entityType); }
@@ -71,7 +71,7 @@ auditRoutes.get("/", requirePerm("audit.read"), async (c) => {
 export const settingsRoutes = new Hono<AppEnv>();
 settingsRoutes.use("*", requireAuth);
 
-settingsRoutes.get("/", async (c) => {
+settingsRoutes.get("/", requirePerm("settings.manage"), async (c) => {
   const rows = await c.env.DB.prepare(`SELECT * FROM app_settings ORDER BY key`).all<any>();
   const settings: Record<string, unknown> = {};
   for (const r of rows.results ?? []) {
@@ -103,7 +103,7 @@ settingsRoutes.put("/:key", requirePerm("settings.manage"), async (c) => {
 });
 
 export const dashboardRoutes = new Hono<AppEnv>();
-dashboardRoutes.use("*", requireAuth);
+dashboardRoutes.use("*", requireAuth, requireAnyPerm(["customers.read", "sales.read"]));
 
 dashboardRoutes.get("/", async (c) => {
   await processExpirations(c.env.DB);

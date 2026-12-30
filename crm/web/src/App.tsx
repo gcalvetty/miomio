@@ -5,7 +5,7 @@ import "./modules.css";
 import { api, errorMessage } from "./api";
 import { ErrorBanner, FormSuccess, Icon, Spinner, Toast } from "./components";
 import { formatDateTime } from "./format";
-import type { AuthSession, HealthInfo } from "./types";
+import type { AdminSession, AuthSession, HealthInfo, LoginResponse, MfaSetupResponse, RecoveryCodesResponse } from "./types";
 import type { Tone } from "./format";
 import Dashboard from "./modules/Dashboard";
 import Customers from "./modules/Customers";
@@ -98,6 +98,8 @@ function ThemeSelector({
   );
 }
 
+type AuthMode = "login" | "bootstrap" | "mfa" | "recover-password" | "recover-mfa";
+
 function AuthScreen({
   bootstrapped,
   onAuthenticated,
@@ -111,23 +113,71 @@ function AuthScreen({
   themeMode: ThemeMode;
   onThemeChange: (mode: ThemeMode) => void;
 }) {
-  const [mode, setMode] = useState<"login" | "bootstrap">(bootstrapped ? "login" : "bootstrap");
+  const [mode, setMode] = useState<AuthMode>(bootstrapped ? "login" : "bootstrap");
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [bootForm, setBootForm] = useState({ first_name: "", last_name: "", phone: "", email: "", password: "", confirm: "" });
+  const [challengeToken, setChallengeToken] = useState("");
+  const [mfaCode, setMfaCode] = useState("");
+  const [mfaRecovery, setMfaRecovery] = useState("");
+  const [useRecoveryAtLogin, setUseRecoveryAtLogin] = useState(false);
+  const [recoveryCode, setRecoveryCode] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
   const [error, setError] = useState("");
   const [ok, setOk] = useState("");
   const [saving, setSaving] = useState(false);
+
+  function switchMode(next: AuthMode) {
+    setMode(next);
+    setError("");
+    setOk("");
+    setMfaCode("");
+    setMfaRecovery("");
+    setUseRecoveryAtLogin(false);
+    setRecoveryCode("");
+    setNewPassword("");
+    setConfirmPassword("");
+    setCurrentPassword("");
+  }
 
   async function handleLogin(e: FormEvent) {
     e.preventDefault();
     setSaving(true);
     setError("");
     try {
-      const res = await api<AuthSession>("/api/auth/login", { method: "POST", body: { identifier, password } });
+      const res = await api<LoginResponse>("/api/auth/login", { method: "POST", body: { identifier, password } });
+      if (res.mfa_required && res.challenge_token) {
+        setChallengeToken(res.challenge_token);
+        setMfaCode("");
+        setMfaRecovery("");
+        setUseRecoveryAtLogin(false);
+        setMode("mfa");
+        setPassword("");
+        return;
+      }
       onAuthenticated(res);
     } catch (err) {
       setError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleMfaVerify(e: FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      const body = useRecoveryAtLogin
+        ? { challenge_token: challengeToken, recovery_code: mfaRecovery }
+        : { challenge_token: challengeToken, code: mfaCode };
+      const res = await api<AuthSession>("/api/auth/mfa/verify", { method: "POST", body });
+      onAuthenticated(res);
+    } catch (err) {
+      setError(errorMessage(err));
+      setMfaCode("");
     } finally {
       setSaving(false);
     }
@@ -155,6 +205,50 @@ function AuthScreen({
       const me = await api<AuthSession>("/api/auth/me");
       setOk("Cuenta propietaria creada.");
       onAuthenticated(me);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleRecoverPassword(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    if (newPassword.length < 8) {
+      setError("La contraseña nueva debe tener al menos 8 caracteres.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError("Las contraseñas nuevas no coinciden.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const res = await api<{ ok: boolean; message?: string }>("/api/auth/recover/password", {
+        method: "POST",
+        body: { identifier, recovery_code: recoveryCode, new_password: newPassword },
+      });
+      switchMode("login");
+      setOk(res.message || "Contraseña actualizada. Inicie sesión con su nueva contraseña.");
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleRecoverMfa(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    setSaving(true);
+    try {
+      const res = await api<{ ok: boolean; message?: string }>("/api/auth/recover/mfa", {
+        method: "POST",
+        body: { identifier, current_password: currentPassword, recovery_code: recoveryCode },
+      });
+      switchMode("login");
+      setOk(res.message || "MFA restablecido. Inicie sesión y configure un nuevo autenticador.");
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -195,10 +289,93 @@ function AuthScreen({
               </div>
             </form>
           </>
+        ) : mode === "mfa" ? (
+          <>
+            <h1 className="auth-title">Verificación en dos pasos</h1>
+            <p className="auth-lead">
+              Ingresa el código de 6 dígitos de tu aplicación autenticadora o usa un código de recuperación de un solo uso.
+            </p>
+            <ErrorBanner message={error} />
+            <form className="form" onSubmit={handleMfaVerify}>
+              {useRecoveryAtLogin ? (
+                <label className="field">
+                  <span className="field__label">Código de recuperación *</span>
+                  <input className="input mono" value={mfaRecovery} onChange={(e) => setMfaRecovery(e.target.value)} placeholder="XXXX-XXXX-XXXX-XXXX-XXXX" required autoComplete="one-time-code" />
+                </label>
+              ) : (
+                <label className="field">
+                  <span className="field__label">Código TOTP *</span>
+                  <input className="input mono" inputMode="numeric" value={mfaCode} onChange={(e) => setMfaCode(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="123456" required autoComplete="one-time-code" />
+                </label>
+              )}
+              <div className="form-actions">
+                <button type="submit" className="btn btn--primary" disabled={saving}>{saving ? "Verificando..." : "Verificar"}</button>
+                <button type="button" className="btn btn--ghost" onClick={() => { setUseRecoveryAtLogin((v) => !v); setError(""); }} disabled={saving}>
+                  {useRecoveryAtLogin ? "Usar código TOTP" : "Usar código de recuperación"}
+                </button>
+              </div>
+            </form>
+            <div className="auth-footer">
+              <button type="button" className="link-btn" onClick={() => switchMode("login")}>Volver al inicio de sesión</button>
+            </div>
+          </>
+        ) : mode === "recover-password" ? (
+          <>
+            <h1 className="auth-title">Recuperar contraseña</h1>
+            <p className="auth-lead">Usa uno de tus códigos de recuperación de un solo uso. Se cerrarán todas las sesiones activas.</p>
+            <ErrorBanner message={error} />
+            <form className="form" onSubmit={handleRecoverPassword}>
+              <label className="field">
+                <span className="field__label">Teléfono o email *</span>
+                <input className="input" value={identifier} onChange={(e) => setIdentifier(e.target.value)} required autoComplete="username" />
+              </label>
+              <label className="field">
+                <span className="field__label">Código de recuperación *</span>
+                <input className="input mono" value={recoveryCode} onChange={(e) => setRecoveryCode(e.target.value)} required autoComplete="one-time-code" />
+              </label>
+              <label className="field">
+                <span className="field__label">Contraseña nueva *</span>
+                <input className="input" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} minLength={8} required autoComplete="new-password" />
+              </label>
+              <label className="field">
+                <span className="field__label">Confirmar contraseña nueva *</span>
+                <input className="input" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} minLength={8} required autoComplete="new-password" />
+              </label>
+              <div className="form-actions">
+                <button type="submit" className="btn btn--primary" disabled={saving}>{saving ? "Procesando..." : "Restablecer contraseña"}</button>
+                <button type="button" className="btn btn--ghost" onClick={() => switchMode("login")} disabled={saving}>Cancelar</button>
+              </div>
+            </form>
+          </>
+        ) : mode === "recover-mfa" ? (
+          <>
+            <h1 className="auth-title">Recuperar MFA</h1>
+            <p className="auth-lead">Ingresa tu contraseña actual y un código de recuperación de un solo uso para restablecer el autenticador. Se cerrarán todas las sesiones activas.</p>
+            <ErrorBanner message={error} />
+            <form className="form" onSubmit={handleRecoverMfa}>
+              <label className="field">
+                <span className="field__label">Teléfono o email *</span>
+                <input className="input" value={identifier} onChange={(e) => setIdentifier(e.target.value)} required autoComplete="username" />
+              </label>
+              <label className="field">
+                <span className="field__label">Contraseña actual *</span>
+                <input className="input" type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required autoComplete="current-password" />
+              </label>
+              <label className="field">
+                <span className="field__label">Código de recuperación *</span>
+                <input className="input mono" value={recoveryCode} onChange={(e) => setRecoveryCode(e.target.value)} required autoComplete="one-time-code" />
+              </label>
+              <div className="form-actions">
+                <button type="submit" className="btn btn--primary" disabled={saving}>{saving ? "Procesando..." : "Restablecer MFA"}</button>
+                <button type="button" className="btn btn--ghost" onClick={() => switchMode("login")} disabled={saving}>Cancelar</button>
+              </div>
+            </form>
+          </>
         ) : (
           <>
             <h1 className="auth-title">Iniciar sesión</h1>
             <p className="auth-lead">Accede con tu teléfono o email y contraseña. Tras 5 intentos fallidos la cuenta se bloquea por 15 minutos.</p>
+            <FormSuccess message={ok} />
             <ErrorBanner message={error} />
             <form className="form" onSubmit={handleLogin}>
               <label className="field">
@@ -215,8 +392,10 @@ function AuthScreen({
             </form>
             <div className="auth-footer">
               <button type="button" className="btn btn--ghost btn--small" onClick={onOpenPortal}>Soy cliente — ir al portal</button>
+              <button type="button" className="link-btn" onClick={() => switchMode("recover-password")}>Recuperar contraseña</button>
+              <button type="button" className="link-btn" onClick={() => switchMode("recover-mfa")}>Recuperar MFA</button>
               {bootstrapped && (
-                <button type="button" className="link-btn" onClick={() => { setMode("bootstrap"); setError(""); }}>
+                <button type="button" className="link-btn" onClick={() => switchMode("bootstrap")}>
                   ¿Primer uso? Crear propietario
                 </button>
               )}
@@ -226,6 +405,508 @@ function AuthScreen({
 
         <div className="auth-theme">
           <ThemeSelector value={themeMode} onChange={onThemeChange} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PasswordChangeScreen({
+  user,
+  forced,
+  onDone,
+  onCancel,
+  onLogout,
+  themeMode,
+  onThemeChange,
+}: {
+  user: AuthSession["user"];
+  forced: boolean;
+  onDone: () => void;
+  onCancel?: () => void;
+  onLogout: () => void;
+  themeMode: ThemeMode;
+  onThemeChange: (mode: ThemeMode) => void;
+}) {
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    setError("");
+    if (newPassword.length < 8) {
+      setError("La contraseña nueva debe tener al menos 8 caracteres.");
+      return;
+    }
+    if (newPassword !== confirm) {
+      setError("Las contraseñas nuevas no coinciden.");
+      return;
+    }
+    if (newPassword === currentPassword) {
+      setError("La contraseña nueva debe ser distinta de la actual.");
+      return;
+    }
+    setSaving(true);
+    try {
+      await api("/api/auth/change-password", {
+        method: "POST",
+        body: { current_password: currentPassword, new_password: newPassword },
+      });
+      onDone();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="auth-shell">
+      <div className="auth-card card">
+        <div className="auth-brand">
+          <div className="brand-mark" aria-hidden="true"><span className="brand-mark__dot" /></div>
+          <div>
+            <span className="brand-name">MÍO MÍO</span>
+            <span className="brand-sub">Seguridad de la cuenta</span>
+          </div>
+        </div>
+        <h1 className="auth-title">{forced ? "Cambia tu contraseña" : "Cambiar contraseña"}</h1>
+        <p className="auth-lead">
+          {forced
+            ? `${user.first_name}, tu cuenta usa una contraseña temporal. Debes establecer una contraseña nueva para continuar.`
+            : "Ingresa tu contraseña actual y define una contraseña nueva de al menos 8 caracteres. Se cerrarán tus otras sesiones activas."}
+        </p>
+        <ErrorBanner message={error} />
+        <form className="form" onSubmit={handleSubmit}>
+          <label className="field">
+            <span className="field__label">Contraseña actual *</span>
+            <input className="input" type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required autoComplete="current-password" />
+          </label>
+          <label className="field">
+            <span className="field__label">Contraseña nueva *</span>
+            <input className="input" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} minLength={8} required autoComplete="new-password" />
+          </label>
+          <label className="field">
+            <span className="field__label">Confirmar contraseña nueva *</span>
+            <input className="input" type="password" value={confirm} onChange={(e) => setConfirm(e.target.value)} minLength={8} required autoComplete="new-password" />
+          </label>
+          <div className="form-actions">
+            <button type="submit" className="btn btn--primary" disabled={saving}>{saving ? "Guardando..." : "Guardar contraseña"}</button>
+            {!forced && onCancel && (
+              <button type="button" className="btn btn--ghost" onClick={onCancel} disabled={saving}>Cancelar</button>
+            )}
+          </div>
+        </form>
+        <div className="auth-footer">
+          <button type="button" className="btn btn--ghost btn--small" onClick={onLogout}>Cerrar sesión</button>
+        </div>
+        <div className="auth-theme">
+          <ThemeSelector value={themeMode} onChange={onThemeChange} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function RecoveryCodesList({ codes, warning }: { codes: string[]; warning?: string }) {
+  return (
+    <div className="form form--boxed">
+      <p className="form__title">Códigos de recuperación</p>
+      {warning && <p className="field__hint">{warning}</p>}
+      <div className="code-grid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))", gap: 8, margin: "12px 0" }}>
+        {codes.map((c) => (
+          <code key={c} className="mono" style={{ padding: "6px 10px", border: "1px solid var(--border, #d0d5dd)", borderRadius: 6 }}>{c}</code>
+        ))}
+      </div>
+      <p className="field__hint">Guárdalos en un lugar seguro. Cada código es de un solo uso y no se volverá a mostrar.</p>
+    </div>
+  );
+}
+
+function MfaEnrollmentScreen({
+  onDone,
+  onLogout,
+  themeMode,
+  onThemeChange,
+}: {
+  onDone: (session: AuthSession) => void;
+  onLogout: () => void;
+  themeMode: ThemeMode;
+  onThemeChange: (mode: ThemeMode) => void;
+}) {
+  const [setup, setSetup] = useState<MfaSetupResponse | null>(null);
+  const [code, setCode] = useState("");
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function init() {
+      try {
+        const res = await api<MfaSetupResponse>("/api/auth/mfa/setup", { method: "POST", body: {} });
+        if (cancelled) return;
+        setSetup(res);
+      } catch (err) {
+        if (!cancelled) setError(errorMessage(err));
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    init();
+    return () => { cancelled = true; };
+  }, []);
+
+  async function handleEnable(e: FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    setError("");
+    try {
+      const res = await api<RecoveryCodesResponse>("/api/auth/mfa/enable", { method: "POST", body: { code } });
+      setRecoveryCodes(res.recovery_codes);
+      setSetup(null);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function handleContinue() {
+    setSaving(true);
+    try {
+      const me = await api<AuthSession>("/api/auth/me");
+      onDone(me);
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="auth-shell">
+      <div className="auth-card card">
+        <div className="auth-brand">
+          <div className="brand-mark" aria-hidden="true"><span className="brand-mark__dot" /></div>
+          <div>
+            <span className="brand-name">MÍO MÍO</span>
+            <span className="brand-sub">Seguridad de la cuenta</span>
+          </div>
+        </div>
+        <h1 className="auth-title">Configurar autenticación multifactor</h1>
+        <p className="auth-lead">
+          Las cuentas con privilegios administrativos requieren MFA TOTP. Configura una aplicación autenticadora (Google Authenticator, Microsoft Authenticator, 1Password, etc.).
+        </p>
+        <ErrorBanner message={error} />
+        {loading ? (
+          <Spinner label="Generando secreto MFA..." />
+        ) : recoveryCodes ? (
+          <>
+            <RecoveryCodesList codes={recoveryCodes} warning="Estos códigos sustituyen al segundo factor si pierdes tu autenticador." />
+            <div className="form-actions">
+              <button type="button" className="btn btn--primary" onClick={handleContinue} disabled={saving}>
+                {saving ? "Continuando..." : "Ya guardé mis códigos, continuar"}
+              </button>
+            </div>
+          </>
+        ) : setup ? (
+          <form className="form" onSubmit={handleEnable}>
+            <div className="form form--boxed">
+              <p className="form__title">1. Clave manual</p>
+              <p className="mono" style={{ wordBreak: "break-all", fontSize: 16 }}>{setup.secret}</p>
+              <p className="field__hint">Cuenta: {setup.account} · Emisor: {setup.issuer} · {setup.digits} dígitos / {setup.period}s</p>
+              <p className="field__hint" style={{ wordBreak: "break-all" }}>URI otpauth: <span className="mono">{setup.otpauth_url}</span></p>
+            </div>
+            <label className="field">
+              <span className="field__label">2. Código de verificación de 6 dígitos *</span>
+              <input className="input mono" inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="123456" required autoComplete="one-time-code" />
+            </label>
+            <div className="form-actions">
+              <button type="submit" className="btn btn--primary" disabled={saving || code.length !== 6}>
+                {saving ? "Activando..." : "Activar MFA"}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <div className="form-actions">
+            <button type="button" className="btn btn--ghost" onClick={handleContinue} disabled={saving}>Reintentar / continuar</button>
+          </div>
+        )}
+        <div className="auth-footer">
+          <button type="button" className="btn btn--ghost btn--small" onClick={onLogout}>Cerrar sesión</button>
+        </div>
+        <div className="auth-theme">
+          <ThemeSelector value={themeMode} onChange={onThemeChange} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SecurityScreen({
+  session,
+  onClose,
+  onChangePassword,
+  onLogout,
+  onRefresh,
+}: {
+  session: AuthSession;
+  onClose: () => void;
+  onChangePassword: () => void;
+  onLogout: () => void;
+  onRefresh: () => void;
+}) {
+  const [sessions, setSessions] = useState<AdminSession[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [info, setInfo] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [setup, setSetup] = useState<MfaSetupResponse | null>(null);
+  const [setupCode, setSetupCode] = useState("");
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+  const [regenPassword, setRegenPassword] = useState("");
+  const [regenCode, setRegenCode] = useState("");
+  const [resetPassword, setResetPassword] = useState("");
+  const [resetRecoveryCode, setResetRecoveryCode] = useState("");
+
+  async function loadSessions() {
+    setLoading(true);
+    try {
+      const res = await api<{ sessions: AdminSession[] }>("/api/auth/sessions");
+      setSessions(res.sessions);
+      setError("");
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    let cancelled = false;
+    api<{ sessions: AdminSession[] }>("/api/auth/sessions")
+      .then((res) => {
+        if (cancelled) return;
+        setSessions(res.sessions);
+        setError("");
+      })
+      .catch((err) => { if (!cancelled) setError(errorMessage(err)); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, []);
+
+  async function revokeSession(s: AdminSession) {
+    if (!window.confirm(s.current ? "¿Cerrar tu sesión actual?" : "¿Revocar esta sesión?")) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/api/auth/sessions/${s.id}/revoke`, { method: "POST", body: {} });
+      if (s.current) {
+        onLogout();
+        return;
+      }
+      setInfo("Sesión revocada.");
+      await loadSessions();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function revokeOthers() {
+    setBusy(true);
+    setError("");
+    try {
+      const res = await api<{ ok: boolean; revoked: number }>("/api/auth/sessions/revoke-others", { method: "POST", body: {} });
+      setInfo(`Sesiones revocadas: ${res.revoked}.`);
+      await loadSessions();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function startSetup() {
+    setBusy(true);
+    setError("");
+    setInfo("");
+    try {
+      const res = await api<MfaSetupResponse>("/api/auth/mfa/setup", { method: "POST", body: {} });
+      setSetup(res);
+      setSetupCode("");
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmSetup(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const res = await api<RecoveryCodesResponse>("/api/auth/mfa/enable", { method: "POST", body: { code: setupCode } });
+      setSetup(null);
+      setRecoveryCodes(res.recovery_codes);
+      setInfo("MFA activado. Guarda tus códigos de recuperación.");
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function regenerateRecovery(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const res = await api<RecoveryCodesResponse>("/api/auth/mfa/recovery-codes/regenerate", {
+        method: "POST",
+        body: { current_password: regenPassword, code: regenCode },
+      });
+      setRecoveryCodes(res.recovery_codes);
+      setRegenPassword("");
+      setRegenCode("");
+      setInfo("Códigos de recuperación regenerados; los anteriores quedaron invalidados.");
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resetMfa(e: FormEvent) {
+    e.preventDefault();
+    if (!window.confirm("¿Restablecer MFA con un código de recuperación? Se revocarán tus otras sesiones.")) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api("/api/auth/mfa/reset", {
+        method: "POST",
+        body: { current_password: resetPassword, recovery_code: resetRecoveryCode },
+      });
+      setResetPassword("");
+      setResetRecoveryCode("");
+      setRecoveryCodes(null);
+      setInfo("MFA restablecido. Si tu rol lo exige, configura un nuevo autenticador.");
+      await loadSessions();
+      onRefresh();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const mfaEnabled = Boolean(session.user.mfa_enabled);
+
+  return (
+    <div className="auth-shell">
+      <div className="auth-card card" style={{ maxWidth: 820 }}>
+        <div className="auth-brand">
+          <div className="brand-mark" aria-hidden="true"><span className="brand-mark__dot" /></div>
+          <div>
+            <span className="brand-name">MÍO MÍO</span>
+            <span className="brand-sub">Seguridad de la cuenta</span>
+          </div>
+        </div>
+        <h1 className="auth-title">Seguridad</h1>
+        <p className="auth-lead">Sesiones activas, autenticación multifactor y recuperación para {session.user.first_name} {session.user.last_name}.</p>
+        <FormSuccess message={info} />
+        <ErrorBanner message={error} />
+
+        <div className="stack">
+          <div className="form form--boxed">
+            <p className="form__title">Sesiones activas</p>
+            {loading ? (
+              <Spinner label="Cargando sesiones..." />
+            ) : sessions.length === 0 ? (
+              <p className="field__hint">No hay sesiones activas.</p>
+            ) : (
+              <div className="table-wrap table-wrap--flush">
+                <table className="table">
+                  <thead><tr><th>Inicio</th><th>Última actividad</th><th>Expira</th><th>MFA</th><th>Dispositivo</th><th></th></tr></thead>
+                  <tbody>
+                    {sessions.map((s) => (
+                      <tr key={s.id}>
+                        <td>{formatDateTime(s.created_at)}{s.current ? " (actual)" : ""}</td>
+                        <td>{formatDateTime(s.last_seen_at ?? s.created_at)}</td>
+                        <td>{formatDateTime(s.expires_at)}</td>
+                        <td>{s.mfa_verified ? "Sí" : "No"}</td>
+                        <td className="small-text">{s.user_agent ? s.user_agent.slice(0, 60) : "—"}</td>
+                        <td><button type="button" className="btn btn--small btn--ghost" onClick={() => revokeSession(s)} disabled={busy}>Revocar</button></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <div className="form-actions">
+              <button type="button" className="btn btn--ghost btn--small" onClick={revokeOthers} disabled={busy}>Revocar todas las demás</button>
+              <button type="button" className="btn btn--ghost btn--small" onClick={onChangePassword}>Cambiar contraseña</button>
+            </div>
+          </div>
+
+          <div className="form form--boxed">
+            <p className="form__title">Autenticación multifactor (MFA TOTP)</p>
+            <p className="field__hint">Estado: {mfaEnabled ? "Activada" : "Desactivada"}. Las cuentas con privilegios administrativos deben mantenerla activa.</p>
+            {recoveryCodes && <RecoveryCodesList codes={recoveryCodes} />}
+            {setup ? (
+              <form className="form" onSubmit={confirmSetup}>
+                <p className="mono" style={{ wordBreak: "break-all", fontSize: 16 }}>{setup.secret}</p>
+                <p className="field__hint" style={{ wordBreak: "break-all" }}>URI otpauth: <span className="mono">{setup.otpauth_url}</span></p>
+                <label className="field">
+                  <span className="field__label">Código de verificación de 6 dígitos *</span>
+                  <input className="input mono" inputMode="numeric" value={setupCode} onChange={(e) => setSetupCode(e.target.value.replace(/\D/g, "").slice(0, 6))} required autoComplete="one-time-code" />
+                </label>
+                <div className="form-actions">
+                  <button type="submit" className="btn btn--primary" disabled={busy || setupCode.length !== 6}>Activar MFA</button>
+                  <button type="button" className="btn btn--ghost" onClick={() => setSetup(null)} disabled={busy}>Cancelar</button>
+                </div>
+              </form>
+            ) : !mfaEnabled ? (
+              <div className="form-actions">
+                <button type="button" className="btn btn--primary btn--small" onClick={startSetup} disabled={busy}>Activar MFA</button>
+              </div>
+            ) : (
+              <>
+                <form className="form" onSubmit={regenerateRecovery}>
+                  <p className="form__title">Regenerar códigos de recuperación</p>
+                  <div className="form-grid">
+                    <label className="field"><span className="field__label">Contraseña actual *</span><input className="input" type="password" value={regenPassword} onChange={(e) => setRegenPassword(e.target.value)} required autoComplete="current-password" /></label>
+                    <label className="field"><span className="field__label">Código TOTP actual *</span><input className="input mono" inputMode="numeric" value={regenCode} onChange={(e) => setRegenCode(e.target.value.replace(/\D/g, "").slice(0, 6))} required autoComplete="one-time-code" /></label>
+                  </div>
+                  <div className="form-actions">
+                    <button type="submit" className="btn btn--ghost btn--small" disabled={busy}>Regenerar códigos</button>
+                  </div>
+                </form>
+                <form className="form" onSubmit={resetMfa}>
+                  <p className="form__title">Restablecer MFA con código de recuperación</p>
+                  <div className="form-grid">
+                    <label className="field"><span className="field__label">Contraseña actual *</span><input className="input" type="password" value={resetPassword} onChange={(e) => setResetPassword(e.target.value)} required autoComplete="current-password" /></label>
+                    <label className="field"><span className="field__label">Código de recuperación *</span><input className="input mono" value={resetRecoveryCode} onChange={(e) => setResetRecoveryCode(e.target.value)} required autoComplete="one-time-code" /></label>
+                  </div>
+                  <div className="form-actions">
+                    <button type="submit" className="btn btn--ghost btn--small" disabled={busy}>Restablecer MFA</button>
+                  </div>
+                </form>
+              </>
+            )}
+          </div>
+        </div>
+
+        <div className="auth-footer">
+          <button type="button" className="btn btn--primary btn--small" onClick={onClose}>Volver al CRM</button>
+          <button type="button" className="btn btn--ghost btn--small" onClick={onLogout}>Cerrar sesión</button>
         </div>
       </div>
     </div>
@@ -252,6 +933,8 @@ export default function App() {
 
   const [activeModule, setActiveModule] = useState<ModuleId>("dashboard");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
+  const [passwordChangeOpen, setPasswordChangeOpen] = useState(false);
+  const [securityOpen, setSecurityOpen] = useState(false);
   const [toast, setToast] = useState<ToastState | null>(null);
 
   function handleThemeChange(mode: ThemeMode) {
@@ -355,6 +1038,24 @@ export default function App() {
     setAuth(null);
     setActiveModule("dashboard");
     setMobileNavOpen(false);
+    setPasswordChangeOpen(false);
+    setSecurityOpen(false);
+  }
+
+  function handlePasswordChanged() {
+    setAuth((prev) => (prev ? { ...prev, user: { ...prev.user, must_change_password: false } } : prev));
+    setPasswordChangeOpen(false);
+    notify("Contraseña actualizada correctamente.");
+  }
+
+  async function refreshSession() {
+    try {
+      const me = await api<AuthSession>("/api/auth/me");
+      setAuth(me);
+    } catch {
+      setAuth(null);
+      setSecurityOpen(false);
+    }
   }
 
   function handleNavigate(id: ModuleId) {
@@ -399,13 +1100,63 @@ export default function App() {
         )}
         <AuthScreen
           bootstrapped={bootstrapped}
-          onAuthenticated={(session) => { setAuth(session); setActiveModule("dashboard"); setBootstrapped(true); }}
+          onAuthenticated={(session) => { setAuth(session); setActiveModule("dashboard"); setBootstrapped(true); setPasswordChangeOpen(false); setSecurityOpen(false); }}
           onOpenPortal={() => setPortalMode(true)}
           themeMode={themeMode}
           onThemeChange={handleThemeChange}
         />
         {toast && <Toast message={toast.message} tone={toast.tone} onDismiss={() => setToast(null)} />}
       </div>
+    );
+  }
+
+  if (auth.user.must_change_password) {
+    return (
+      <PasswordChangeScreen
+        user={auth.user}
+        forced
+        onDone={handlePasswordChanged}
+        onLogout={handleLogout}
+        themeMode={themeMode}
+        onThemeChange={handleThemeChange}
+      />
+    );
+  }
+
+  if (auth.mfa_enrollment_required) {
+    return (
+      <MfaEnrollmentScreen
+        onDone={(session) => { setAuth(session); setSecurityOpen(false); notify("MFA activado correctamente."); }}
+        onLogout={handleLogout}
+        themeMode={themeMode}
+        onThemeChange={handleThemeChange}
+      />
+    );
+  }
+
+  if (passwordChangeOpen) {
+    return (
+      <PasswordChangeScreen
+        user={auth.user}
+        forced={false}
+        onDone={handlePasswordChanged}
+        onCancel={() => setPasswordChangeOpen(false)}
+        onLogout={handleLogout}
+        themeMode={themeMode}
+        onThemeChange={handleThemeChange}
+      />
+    );
+  }
+
+  if (securityOpen) {
+    return (
+      <SecurityScreen
+        session={auth}
+        onClose={() => setSecurityOpen(false)}
+        onChangePassword={() => { setSecurityOpen(false); setPasswordChangeOpen(true); }}
+        onLogout={handleLogout}
+        onRefresh={refreshSession}
+      />
     );
   }
 
@@ -498,6 +1249,9 @@ export default function App() {
                 <span className="user-chip__role">{auth.user.role_name || auth.user.role_code}</span>
               </span>
             </div>
+            <button type="button" className="btn btn--ghost btn--small" onClick={() => setSecurityOpen(true)} title="Seguridad de mi cuenta">
+              <Icon name="key" size={16} /> <span className="hide-sm">Seguridad</span>
+            </button>
             <button type="button" className="btn btn--ghost btn--small" onClick={handleLogout} title="Cerrar sesión">
               <Icon name="logout" size={16} /> <span className="hide-sm">Salir</span>
             </button>

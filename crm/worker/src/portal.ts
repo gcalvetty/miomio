@@ -5,7 +5,7 @@ import {
   ApiError,
   AppEnv,
   audit,
-  isProduction,
+  isDevelopment,
   newId,
   normalizeDigits,
   nowIso,
@@ -20,11 +20,20 @@ const PORTAL_COOKIE = "mio_portal_session";
 const OTP_TTL_MINUTES = 10;
 const OTP_MAX_ATTEMPTS = 5;
 const OTP_RATE_LIMIT_PER_HOUR = 5;
+const OTP_IP_RATE_LIMIT_PER_HOUR = 30;
 const OTP_ITERATIONS = 50000;
 const PORTAL_SESSION_MINUTES = 30;
 
 function isHttps(c: Context): boolean {
   return new URL(c.req.url).protocol === "https:";
+}
+
+function clientIp(c: Context): string | null {
+  const cf = c.req.header("cf-connecting-ip");
+  if (cf) return cf;
+  const xff = c.req.header("x-forwarded-for");
+  if (xff) return xff.split(",")[0].trim() || null;
+  return null;
 }
 
 function setPortalCookie(c: Context, token: string) {
@@ -37,19 +46,29 @@ function setPortalCookie(c: Context, token: string) {
   });
 }
 
+function clearPortalCookie(c: Context) {
+  deleteCookie(c, PORTAL_COOKIE, {
+    httpOnly: true,
+    sameSite: "Lax",
+    path: "/",
+    secure: isHttps(c),
+  });
+}
+
 async function requirePortal(c: Context<AppEnv>, next: Next) {
   const token = getCookie(c, PORTAL_COOKIE);
   if (!token) throw new ApiError(401, "Sesion del portal no iniciada");
   const tokenHash = await sha256Hex(token);
+  const now = nowIso();
   const row = await c.env.DB.prepare(
-    `SELECT cs.id AS session_id, cs.expires_at, cs.revoked_at,
+    `SELECT cs.id AS session_id, cs.expires_at, cs.revoked_at, cs.last_seen_at,
             c.id, c.ci, c.first_name, c.last_name, c.phone, c.email, c.status
      FROM customer_sessions cs JOIN customers c ON c.id = cs.customer_id
      WHERE cs.token_hash = ? LIMIT 1`,
   )
     .bind(tokenHash)
     .first<any>();
-  if (!row || row.revoked_at || row.expires_at <= nowIso() || row.status !== "active") {
+  if (!row || row.revoked_at || row.expires_at <= now || row.status !== "active") {
     throw new ApiError(401, "Sesion del portal invalida o expirada");
   }
   c.set("portal_customer", {
@@ -60,6 +79,9 @@ async function requirePortal(c: Context<AppEnv>, next: Next) {
     phone: row.phone,
     email: row.email,
   });
+  await c.env.DB.prepare(`UPDATE customer_sessions SET last_seen_at = ? WHERE id = ? AND revoked_at IS NULL`)
+    .bind(now, row.session_id)
+    .run();
   await next();
 }
 
@@ -69,44 +91,77 @@ portalRoutes.post("/otp/request", async (c) => {
   const body = await readJsonBody(c.req.raw);
   const phone = normalizeDigits(body.phone);
   if (phone.length < 6) throw new ApiError(400, "Telefono invalido");
+  const ip = clientIp(c);
+  const now = new Date();
+  const hourAgo = new Date(now.getTime() - 60 * 60 * 1000).toISOString();
+  const dayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000).toISOString();
+
+  // Limpieza oportunista de solicitudes antiguas para acotar la tabla.
+  await c.env.DB.prepare(`DELETE FROM portal_otp_requests WHERE created_at < ?`).bind(dayAgo).run();
+
+  // Limite uniforme por telefono e IP ANTES de consultar si el cliente existe,
+  // para no filtrar existencia por diferencias de respuesta (anti-enumeracion).
+  const phoneCount = await c.env.DB.prepare(
+    `SELECT count(*) AS n FROM portal_otp_requests WHERE phone_normalized = ? AND created_at >= ?`,
+  )
+    .bind(phone, hourAgo)
+    .first<any>();
+  let ipCount = 0;
+  if (ip) {
+    const row = await c.env.DB.prepare(
+      `SELECT count(*) AS n FROM portal_otp_requests WHERE ip = ? AND created_at >= ?`,
+    )
+      .bind(ip, hourAgo)
+      .first<any>();
+    ipCount = Number(row?.n ?? 0);
+  }
+  if (Number(phoneCount?.n ?? 0) >= OTP_RATE_LIMIT_PER_HOUR || ipCount >= OTP_IP_RATE_LIMIT_PER_HOUR) {
+    throw new ApiError(429, "Demasiadas solicitudes de codigo. Intente mas tarde.");
+  }
+  await c.env.DB.prepare(
+    `INSERT INTO portal_otp_requests (id, phone_normalized, ip, created_at) VALUES (?, ?, ?, ?)`,
+  )
+    .bind(newId("por"), phone, ip, now.toISOString())
+    .run();
+
   const customer = await c.env.DB.prepare(
     `SELECT * FROM customers WHERE (phone_normalized = ? OR phone_secondary_normalized = ?) AND deleted_at IS NULL AND status = 'active' LIMIT 1`,
   )
     .bind(phone, phone)
     .first<any>();
-  // Generic response regardless of existence to avoid enumeration
-  if (!customer) return c.json({ ok: true, message: "Si el telefono esta registrado, recibira un codigo." });
-
-  const since = new Date(Date.now() - 60 * 60 * 1000).toISOString();
-  const recent = await c.env.DB.prepare(
-    `SELECT count(*) AS n FROM customer_otp_challenges WHERE phone_normalized = ? AND created_at >= ?`,
-  )
-    .bind(phone, since)
-    .first<any>();
-  if (Number(recent?.n ?? 0) >= OTP_RATE_LIMIT_PER_HOUR) {
-    throw new ApiError(429, "Demasiadas solicitudes de codigo. Intente mas tarde.");
-  }
+  const genericMessage = "Si el telefono esta registrado, recibira un codigo.";
+  const baseResponse = {
+    ok: true,
+    message: genericMessage,
+    delivery: "pending_provider",
+    expires_in_minutes: OTP_TTL_MINUTES,
+  };
+  // Respuesta base identica exista o no el cliente (anti-enumeracion).
+  if (!customer) return c.json(baseResponse);
 
   const code = String(Math.floor(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000)).padStart(6, "0");
   const salt = randomHex(16);
   const codeHash = await pbkdf2Hex(code, salt, OTP_ITERATIONS);
   const id = newId("otp");
-  const now = new Date();
   const expiresAt = new Date(now.getTime() + OTP_TTL_MINUTES * 60000).toISOString();
+  // Solo el codigo mas reciente queda vigente; los anteriores se invalidan.
+  await c.env.DB.prepare(
+    `UPDATE customer_otp_challenges SET consumed_at = ? WHERE phone_normalized = ? AND consumed_at IS NULL`,
+  )
+    .bind(now.toISOString(), phone)
+    .run();
   await c.env.DB.prepare(
     `INSERT INTO customer_otp_challenges (id, customer_id, phone_normalized, code_hash, salt, expires_at, max_attempts, created_at, request_ip)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
-    .bind(id, customer.id, phone, codeHash, salt, expiresAt, OTP_MAX_ATTEMPTS, now.toISOString(), c.req.header("cf-connecting-ip") ?? null)
+    .bind(id, customer.id, phone, codeHash, salt, expiresAt, OTP_MAX_ATTEMPTS, now.toISOString(), ip)
     .run();
   await audit(c.env.DB, null, "portal.otp_request", "customers", customer.id, { metadata: { phone_last4: phone.slice(-4) } });
 
-  const dev = !isProduction(c.env);
+  // Solo development expone el codigo local; test y production nunca.
+  const dev = isDevelopment(c.env);
   return c.json({
-    ok: true,
-    message: "Codigo generado. La entrega por proveedor externo esta pendiente de integracion autorizada.",
-    delivery: "pending_provider",
-    expires_in_minutes: OTP_TTL_MINUTES,
+    ...baseResponse,
     ...(dev ? { dev_code: code, dev_note: "Solo entorno local/dev; nunca en produccion." } : {}),
   });
 });
@@ -121,24 +176,36 @@ portalRoutes.post("/otp/verify", async (c) => {
   )
     .bind(phone)
     .first<any>();
-  if (!challenge) throw new ApiError(400, "No hay un codigo vigente");
-  if (challenge.expires_at <= nowIso()) throw new ApiError(400, "Codigo expirado");
+  if (!challenge) throw new ApiError(400, "Codigo invalido o expirado");
+  if (challenge.expires_at <= nowIso()) throw new ApiError(400, "Codigo invalido o expirado");
   if (Number(challenge.attempts) >= Number(challenge.max_attempts)) throw new ApiError(429, "Codigo bloqueado por demasiados intentos");
   await c.env.DB.prepare(`UPDATE customer_otp_challenges SET attempts = attempts + 1 WHERE id = ?`).bind(challenge.id).run();
   const actual = await pbkdf2Hex(code, challenge.salt, OTP_ITERATIONS);
-  if (!timingSafeEqual(actual, challenge.code_hash)) throw new ApiError(401, "Codigo incorrecto");
+  if (!timingSafeEqual(actual, challenge.code_hash)) {
+    await audit(c.env.DB, null, "portal.login_failed", "customers", challenge.customer_id, {
+      metadata: { attempts: Number(challenge.attempts) + 1, phone_last4: phone.slice(-4) },
+    });
+    throw new ApiError(401, "Codigo invalido o expirado");
+  }
   const customer = await c.env.DB.prepare(`SELECT * FROM customers WHERE id = ? AND deleted_at IS NULL AND status = 'active'`).bind(challenge.customer_id).first<any>();
   if (!customer) throw new ApiError(403, "Cliente no disponible");
-  await c.env.DB.prepare(`UPDATE customer_otp_challenges SET consumed_at = ? WHERE id = ?`).bind(nowIso(), challenge.id).run();
+  const consume = await c.env.DB.prepare(
+    `UPDATE customer_otp_challenges SET consumed_at = ? WHERE id = ? AND consumed_at IS NULL AND attempts <= max_attempts`,
+  )
+    .bind(nowIso(), challenge.id)
+    .run();
+  if (Number((consume as any)?.meta?.changes ?? 0) !== 1) {
+    throw new ApiError(400, "Codigo invalido o expirado");
+  }
   const token = randomHex(32);
   const tokenHash = await sha256Hex(token);
   const now = new Date();
   const expiresAt = new Date(now.getTime() + PORTAL_SESSION_MINUTES * 60000).toISOString();
   await c.env.DB.prepare(
-    `INSERT INTO customer_sessions (id, customer_id, token_hash, created_at, expires_at, ip, user_agent)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO customer_sessions (id, customer_id, token_hash, created_at, expires_at, last_seen_at, ip, user_agent)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   )
-    .bind(newId("cs"), customer.id, tokenHash, now.toISOString(), expiresAt, c.req.header("cf-connecting-ip") ?? null, c.req.header("user-agent") ?? null)
+    .bind(newId("cs"), customer.id, tokenHash, now.toISOString(), expiresAt, now.toISOString(), clientIp(c), c.req.header("user-agent") ?? null)
     .run();
   setPortalCookie(c, token);
   await audit(c.env.DB, null, "portal.login", "customers", customer.id);
@@ -149,11 +216,19 @@ portalRoutes.post("/logout", async (c) => {
   const token = getCookie(c, PORTAL_COOKIE);
   if (token) {
     const tokenHash = await sha256Hex(token);
-    await c.env.DB.prepare(`UPDATE customer_sessions SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL`)
-      .bind(nowIso(), tokenHash)
-      .run();
+    const session = await c.env.DB.prepare(`SELECT id, customer_id FROM customer_sessions WHERE token_hash = ? LIMIT 1`)
+      .bind(tokenHash)
+      .first<any>();
+    if (session) {
+      await c.env.DB.prepare(`UPDATE customer_sessions SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL`)
+        .bind(nowIso(), tokenHash)
+        .run();
+      await audit(c.env.DB, null, "portal.logout", "customer_sessions", session.id, {
+        metadata: { customer_id: session.customer_id },
+      });
+    }
   }
-  deleteCookie(c, PORTAL_COOKIE, { path: "/" });
+  clearPortalCookie(c);
   return c.json({ ok: true });
 });
 

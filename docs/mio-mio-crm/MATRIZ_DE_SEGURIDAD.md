@@ -1,9 +1,11 @@
 # Matriz de seguridad --- MÍO MÍO CRM
 
-**Versión:** 1.0\
+**Versión:** 1.4\
+**Última actualización:** 29 de diciembre de 2026\
 **Alcance:** reglas 067--116.\
-**Estado:** matriz documental; no acredita implementación ni pruebas
-ejecutadas.
+**Estado:** matriz documental; no acredita auditoría independiente ni
+implementación en producción. La sección 5 incorpora controles,
+implementación verificada y evidencia reportada del módulo de entregas.
 
 ## 1. Criterios
 
@@ -252,5 +254,154 @@ ejecutadas.
 10. Revisión de secretos, dependencias, vulnerabilidades y configuración
     antes de publicar.
 
-Las pruebas no se han ejecutado en esta consolidación. Deben realizarse
-en etapas autorizadas y con datos ficticios.
+Las pruebas no se ejecutaron en la consolidación documental original.
+OpenCode reportó la evidencia del módulo de entregas en la sección 5; no
+constituye auditoría independiente y el resto de controles sigue sujeto
+a pruebas en etapas autorizadas con datos ficticios.
+
+## 5. Controles del módulo de entregas
+
+**Actualización:** 29 de diciembre de 2026. Esta sección documenta
+controles, estado de implementación y evidencia reportada por OpenCode;
+no acredita auditoría independiente ni implementación en producción. Las
+decisiones D-34 y D-35 se incorporan como gobierno aprobado; no se
+ejecutaron pruebas en la actualización del 29 de diciembre de 2026.
+
+-   Autorización: permisos `deliveries.read` y `deliveries.write`
+    implementados en `0006_order_deliveries.sql` y validados en backend;
+    denegación por defecto. `owner`, `superadmin` y `admin_general`
+    poseen ambos permisos; `sales_staff` solo `deliveries.read`.
+-   Integridad: una entrega por orden; solo órdenes `paid` inician una
+    entrega; estados `pending`, `preparing`, `dispatched` y `delivered`;
+    despacho opcional; confirmación atómica que cambia la orden de `paid`
+    a `fulfilled`; bitácora de eventos inmutable (append-only);
+    idempotencia y controles de concurrencia.
+-   Privacidad: las observaciones internas no son visibles para clientes;
+    la entrega se oculta cuando falta `deliveries.read`, verificado en el
+    detalle de orden y en el detalle desde contexto de cliente.
+-   Alcance y límites: sin tarifas, transportistas, entregas parciales,
+    reprogramaciones, devoluciones, comprobantes no aprobados, movimientos
+    adicionales de inventario ni reconocimiento automático de ventas; sin
+    cambios de importes ni pagos. Notificaciones exclusivamente internas.
+-   Cancelaciones con entregas abiertas (D-34): el cliente no puede
+    cancelar órdenes y `sales_staff` no tiene permisos para cancelar;
+    `owner`, `superadmin` y `admin_general` pueden gestionar excepciones.
+    Con una entrega ya despachada no se permite cancelar desde el CRM sin
+    una política específica aprobada. No se elimina ni altera el
+    historial de entregas.
+-   Endpoint `/fulfill` (D-35): se mantiene temporalmente por
+    compatibilidad y no debe convertirse en una vía alternativa para
+    confirmar entregas; la confirmación corresponde al flujo de entregas
+    mediante `delivered`. Se mantienen los controles de permisos,
+    auditoría y transacciones. Su posible eliminación se evaluará
+    posteriormente, verificando primero que no existan dependencias.
+-   Entornos y migraciones: las pruebas se ejecutaron en D1 temporal
+    aislada. La D1 local persistente de desarrollo
+    (`crm/worker/.wrangler/state/v3/d1/miniflare-D1DatabaseObject/9ba2b04...sqlite`,
+    `mio-mio-crm-dev`) tiene aplicadas `0005_order_exchanges.sql` y
+    `0006_order_deliveries.sql`, previo respaldo verificado fuera del
+    repositorio. La D1 local persistente de pruebas (`37202af...sqlite`,
+    `mio-mio-crm-test`) permanece en `0001`–`0002`. El estado remoto no
+    fue consultado ni verificado.
+-   Respaldo previo a la migración de desarrollo: copia SQLite en
+    `C:\Users\gcalv\AppData\Local\Temp\opencode\mio-crm-d1-dev-backup-20261228-212401\`
+    (base de 634 880 bytes, `integrity_check = ok`; restauración probada
+    en copia aislada, sin restaurar el origen).
+-   Evidencia de la clausura del 28 de diciembre de 2026, no repetida el
+    29 (reportada por OpenCode; no auditoría independiente): SQL 21/21
+    PASS en D1 temporal aislada (triggers append-only, bloqueo
+    UPDATE/DELETE de eventos, transiciones inválidas, rollback atómico,
+    rechazo de órdenes no `paid`, unicidad de entrega por orden,
+    inmutabilidad de `order_id`, INSERT `delivered` y terminalidad de
+    `delivered`); API E2E 94/94 PASS en D1 temporal
+    aislada (incluye idempotencia y concurrencia); permisos/revocación
+    10/10 PASS en D1 temporal aislada; UI de navegador `admin_general`
+    PASS, `superadmin` PASS y `sales_staff` solo lectura PASS; build y
+    lint PASS en `crm/web`.
+-   Evidencia previa a la clausura, no repetida: regresión de cambios de
+    prendas 69/69 PASS (no se modificó código compartido); UI propietario
+    PASS.
+-   Pendientes: no quedan pendientes de decisión sobre cancelaciones con
+    entregas abiertas ni sobre `/fulfill` (resueltos por D-34 y D-35 el
+    29 de diciembre de 2026). La eventual eliminación de `/fulfill` queda
+    sujeta a evaluar dependencias y autorización posterior. El estado
+    técnico de D-34 y D-35 no fue re-verificado en esta actualización
+    documental.
+
+## 6. Controles de E2 --- Seguridad y Acceso
+
+**Actualización:** 29 de diciembre de 2026 (versión documental 1.4).
+Documenta controles implementados y evidencia reportada por OpenCode; no
+acredita auditoría independiente ni implementación en producción. No se
+consultó ni modificó el estado remoto.
+
+### 6.1 Autenticación, MFA y recuperación
+
+-   Login administrativo en dos pasos: contraseña con PBKDF2 y desafío
+    MFA temporal de 5 minutos; la sesión solo queda activa tras verificar
+    MFA cuando la cuenta la requiere.
+-   TOTP RFC 6238 implementado sin dependencias externas (Web Crypto),
+    ventana ±1, anti-replay atómico por paso y secreto cifrado con
+    AES-256-GCM mediante `AUTH_ENCRYPTION_KEY` (sin respaldo en
+    producción). Códigos de recuperación de un solo uso almacenados con
+    hash y salt.
+-   Recuperación de contraseña mediante código de recuperación y
+    recuperación de MFA mediante contraseña actual más código de
+    recuperación; ambos flujos revocan sesiones y quedan auditados con
+    mensajes genéricos.
+-   Bloqueo por intentos fallidos, rate-limit del desafío MFA y del OTP
+    del portal, y protección anti-enumeración.
+
+### 6.2 Sesiones, RBAC y endpoints
+
+-   Sesiones administrativas con expiración absoluta de 8 h e
+    inactividad de 60 min; token de sesión almacenado solo como hash
+    SHA-256; listado de sesiones propias, revocación individual y
+    revocación de otras sesiones; logout revoca y limpia cookie.
+-   Revocación inmediata al cambiar contraseña, recuperar MFA o
+    restablecer MFA por `superadmin`.
+-   Denegación por defecto en servidor con permisos granulares,
+    auditoría `authz.denied`, jerarquía RBAC anti-escalada y protección
+    del último `owner` activo (detalle en `MATRIZ_DE_PERMISOS.md`,
+    sección 8).
+-   Cabeceras de seguridad y `Cache-Control: no-store` en `/api/*`, CSP,
+    validación de Origin/CSRF y Content-Type JSON/multipart, respuestas
+    de error JSON sin detalles internos.
+
+### 6.3 Auditoría y privacidad
+
+-   Auditoría append-only reforzada con triggers
+    `trg_audit_logs_no_update` y `trg_audit_logs_no_delete`; eventos
+    críticos de autenticación, autorización, sesiones, usuarios y
+    exportaciones; metadatos sanitizados para no registrar contraseñas,
+    secretos TOTP, tokens ni códigos de recuperación.
+-   Separación entre autenticación administrativa y portal de clientes;
+    el portal unifica la respuesta OTP (exista o no el cliente) para
+    evitar enumeración, aplica rate-limit por teléfono e IP, registra
+    `last_seen_at` y solo expone `dev_code` en entorno `development`.
+-   `GET /api/settings` protegido con `settings.manage`; el dashboard
+    exige permiso de lectura de clientes o ventas; la UI oculta la carga
+    de configuración sin permiso.
+
+### 6.4 Evidencia y límites
+
+-   Suite aislada `crm/tests/e2/security-e2.test.mjs` (D1 temporal con
+    `--persist-to`, datos ficticios, sin tocar bases persistentes):
+    78/78 PASS, 0 FAIL. Cubre cabeceras/CSRF, bootstrap, MFA y códigos de
+    recuperación, anti-replay, sesiones/revocación, RBAC/escalada,
+    recuperación y concurrencia, portal/anti-enumeración,
+    auditoría/privacidad, integridad SQLite/triggers, matriz D-31 y
+    aislamiento del entorno `test` sin `dev_code`.
+-   Build y lint en `crm/web`: PASS; `wrangler deploy --dry-run` en
+    `crm/worker`: PASS; `git diff --check`: sin errores; revisión de
+    secretos: sin credenciales reales.
+-   Migración `0007_security_e2.sql` aplicada solo en D1 temporales
+    aisladas de las pruebas; no aplicada a la D1 local persistente de
+    desarrollo (`0001`–`0006`) ni a la de pruebas (`0001`–`0002`).
+-   Pendientes: D-16 (proveedor de autenticación), D-18 (acceso de
+    emergencia/recuperación operativa de superadmin), D-29
+    (retención/revisión jurídica) y D-30 (topología de entornos). No se
+    automatizó la retención de auditoría ni se habilitó un proveedor de
+    pago. No hubo despliegue ni verificación remota. Estas pruebas no
+    sustituyen la restauración de respaldo en entorno aislado ni la
+    revisión de dependencias/vulnerabilidades de toda la solución.

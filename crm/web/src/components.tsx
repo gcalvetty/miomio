@@ -54,6 +54,8 @@ export function Icon({ name, size = 20 }: { name: string; size?: number }) {
       return (<svg {...common}><rect x="3" y="4" width="18" height="12" rx="2" /><path d="M8 20h8M12 16v4" /></svg>);
     case "logout":
       return (<svg {...common}><path d="M10 4H5v16h5" /><path d="M15 8l4 4-4 4M19 12H9" /></svg>);
+    case "key":
+      return (<svg {...common}><circle cx="8" cy="15" r="4" /><path d="m11 12 8-8M16 7l2 2M19 4l2 2" /></svg>);
     case "plus":
       return (<svg {...common}><path d="M12 5v14M5 12h14" /></svg>);
     case "search":

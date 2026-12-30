@@ -3,6 +3,9 @@ export type Env = {
   DB: D1Database;
   ENVIRONMENT?: string;
   IMAGES?: R2Bucket;
+  // Clave de cifrado para secretos MFA (AES-GCM). En produccion debe
+  // configurarse como secreto del Worker; dev/test usan una clave local.
+  AUTH_ENCRYPTION_KEY?: string;
 };
 
 export type AppVariables = {
@@ -14,6 +17,8 @@ export type AppVariables = {
     email: string | null;
     role_code: string;
     role_name: string;
+    must_change_password: boolean;
+    mfa_enabled?: boolean;
   };
   permissions: Set<string>;
   session_id: string;
@@ -31,9 +36,11 @@ export type AppEnv = { Bindings: Env; Variables: AppVariables };
 
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  code?: string;
+  constructor(status: number, message: string, code?: string) {
     super(message);
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -119,6 +126,31 @@ export function safeJson(value: unknown): string | null {
   }
 }
 
+// Coincide con segmentos sensibles (no con banderas como mfa_enabled o
+// recovery_codes_count, que son evidencia util y no secretos).
+const SENSITIVE_AUDIT_KEY_RE = /(^|_)(password|passwd|secret|token|cookie|authorization|otp|recovery_codes?|totp|salt|credentials?|hash|private_key|api_key|encryption_key)($|_)/i;
+
+// Redacta claves sensibles antes de persistir cualquier evidencia de auditoria.
+export function sanitizeForAudit(value: unknown, depth = 0): unknown {
+  if (value === undefined || value === null) return value;
+  if (depth > 6) return "[TRUNCATED]";
+  if (typeof value === "string") return value.length > 2000 ? `${value.slice(0, 2000)}...` : value;
+  if (typeof value === "number" || typeof value === "boolean") return value;
+  if (Array.isArray(value)) return value.slice(0, 100).map((item) => sanitizeForAudit(item, depth + 1));
+  if (typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [key, val] of Object.entries(value as Record<string, unknown>)) {
+      if (SENSITIVE_AUDIT_KEY_RE.test(key)) {
+        out[key] = "[REDACTED]";
+      } else {
+        out[key] = sanitizeForAudit(val, depth + 1);
+      }
+    }
+    return out;
+  }
+  return String(value);
+}
+
 export async function audit(
   db: D1Database,
   actorUserId: string | null,
@@ -139,9 +171,9 @@ export async function audit(
         action,
         entityType,
         entityId,
-        safeJson(opts?.before),
-        safeJson(opts?.after),
-        safeJson(opts?.metadata),
+        safeJson(sanitizeForAudit(opts?.before)),
+        safeJson(sanitizeForAudit(opts?.after)),
+        safeJson(sanitizeForAudit(opts?.metadata)),
       )
       .run();
   } catch (err) {
@@ -220,6 +252,57 @@ export function timingSafeEqual(a: string, b: string): boolean {
 
 export function isProduction(env: Env): boolean {
   return (env.ENVIRONMENT ?? "development").toLowerCase() === "production";
+}
+
+export function isDevelopment(env: Env): boolean {
+  return (env.ENVIRONMENT ?? "development").toLowerCase() === "development";
+}
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary);
+}
+
+function base64ToBytes(value: string): Uint8Array {
+  const binary = atob(value);
+  const out = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) out[i] = binary.charCodeAt(i);
+  return out;
+}
+
+async function authEncryptionKey(env: Env): Promise<CryptoKey> {
+  const configured = String(env.AUTH_ENCRYPTION_KEY ?? "").trim();
+  if (!configured && isProduction(env)) {
+    throw new ApiError(500, "Cifrado de secretos no configurado");
+  }
+  const material = configured || "mio-mio-crm-local-dev-encryption-key-not-for-production";
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(material));
+  return crypto.subtle.importKey("raw", digest, { name: "AES-GCM" }, false, ["encrypt", "decrypt"]);
+}
+
+// Cifra secretos en reposo (p. ej. semilla TOTP) con AES-256-GCM.
+export async function encryptSecret(env: Env, plaintext: string): Promise<string> {
+  const key = await authEncryptionKey(env);
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ciphertext = new Uint8Array(
+    await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(plaintext)),
+  );
+  const combined = new Uint8Array(iv.length + ciphertext.length);
+  combined.set(iv, 0);
+  combined.set(ciphertext, iv.length);
+  return `v1:${bytesToBase64(combined)}`;
+}
+
+export async function decryptSecret(env: Env, payload: string): Promise<string> {
+  if (!payload.startsWith("v1:")) throw new ApiError(500, "Secreto almacenado invalido");
+  const combined = base64ToBytes(payload.slice(3));
+  if (combined.length <= 12) throw new ApiError(500, "Secreto almacenado invalido");
+  const key = await authEncryptionKey(env);
+  const iv = combined.slice(0, 12);
+  const ciphertext = combined.slice(12);
+  const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv }, key, ciphertext);
+  return new TextDecoder().decode(plain);
 }
 
 export async function getOpenCashSession(db: D1Database): Promise<any | null> {

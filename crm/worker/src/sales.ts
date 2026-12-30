@@ -1,5 +1,7 @@
 import { Hono } from "hono";
 import { requireAuth, requirePerm } from "./auth";
+import { getOrderExchanges } from "./exchanges";
+import { getOrderDelivery, syncLegacyOrderFulfill } from "./deliveries";
 import {
   ApiError,
   AppEnv,
@@ -476,7 +478,15 @@ export async function loadOrderDetail(db: Db, id: string, customerId?: string) {
     .bind(...params)
     .first<any>();
   if (!order) return null;
-  const items = await db.prepare(`SELECT * FROM order_items WHERE order_id = ?`).bind(id).all();
+  const items = await db.prepare(
+    `SELECT oi.*, cat.code AS category_code
+     FROM order_items oi
+     JOIN products p ON p.id = oi.product_id
+     JOIN categories cat ON cat.id = p.category_id
+     WHERE oi.order_id = ?`,
+  )
+    .bind(id)
+    .all();
   const payments = await db.prepare(
     `SELECT p.*,
             NULLIF(TRIM(COALESCE(uc.first_name, '') || ' ' || COALESCE(uc.last_name, '')), '') AS created_by_name,
@@ -492,13 +502,24 @@ export async function loadOrderDetail(db: Db, id: string, customerId?: string) {
   const coupon = order.coupon_id
     ? await db.prepare(`SELECT * FROM coupons WHERE id = ?`).bind(order.coupon_id).first<any>()
     : null;
-  return { order, items: items.results ?? [], payments: payments.results ?? [], reservation: reservation ?? null, coupon: coupon ?? null };
+  const exchanges = await getOrderExchanges(db, id);
+  const delivery = await getOrderDelivery(db, id);
+  return {
+    order,
+    items: items.results ?? [],
+    payments: payments.results ?? [],
+    reservation: reservation ?? null,
+    coupon: coupon ?? null,
+    exchanges,
+    delivery,
+  };
 }
 
 salesRoutes.get("/orders/:id", requirePerm("sales.read"), async (c) => {
   await processExpirations(c.env.DB);
   const detail = await loadOrderDetail(c.env.DB, c.req.param("id"));
   if (!detail) throw new ApiError(404, "Orden no encontrada");
+  if (!c.get("permissions").has("deliveries.read")) detail.delivery = null;
   return c.json(detail);
 });
 
@@ -597,6 +618,14 @@ salesRoutes.post("/orders/:id/cancel", requirePerm("sales.write"), async (c) => 
   const order = await c.env.DB.prepare(`SELECT * FROM orders WHERE id = ?`).bind(orderId).first<any>();
   if (!order) throw new ApiError(404, "Orden no encontrada");
   if (["cancelled", "expired", "fulfilled"].includes(order.status)) throw new ApiError(400, "La orden no puede cancelarse en su estado actual");
+  const activeDelivery = await c.env.DB.prepare(
+    `SELECT id, delivery_number, status FROM order_deliveries WHERE order_id = ? AND status <> 'delivered' LIMIT 1`,
+  )
+    .bind(orderId)
+    .first<any>();
+  if (activeDelivery) {
+    throw new ApiError(400, "La orden tiene una entrega en curso; la cancelacion de entregas requiere una politica aprobada");
+  }
   const body = await readJsonBody(c.req.raw);
   const reason = optionalText(body.reason, 300) ?? "Cancelacion administrativa";
   const now = nowIso();
@@ -623,14 +652,23 @@ salesRoutes.post("/orders/:id/cancel", requirePerm("sales.write"), async (c) => 
   return c.json({ ok: true, order: updated, coupon: coupon ?? null });
 });
 
-salesRoutes.post("/orders/:id/fulfill", requirePerm("sales.write"), async (c) => {
+salesRoutes.post("/orders/:id/fulfill", requirePerm("sales.write"), requirePerm("deliveries.write"), async (c) => {
   const orderId = c.req.param("id");
   const order = await c.env.DB.prepare(`SELECT * FROM orders WHERE id = ?`).bind(orderId).first<any>();
   if (!order) throw new ApiError(404, "Orden no encontrada");
   if (order.status !== "paid") throw new ApiError(400, "Solo se puede entregar una orden pagada");
-  await c.env.DB.prepare(`UPDATE orders SET status = 'fulfilled', updated_at = ? WHERE id = ?`).bind(nowIso(), orderId).run();
-  await audit(c.env.DB, c.get("user").id, "order.fulfill", "orders", orderId);
-  const updated = await c.env.DB.prepare(`SELECT * FROM orders WHERE id = ?`).bind(orderId).first();
+  const result = await syncLegacyOrderFulfill(c.env.DB, order, c.get("user").id);
+  const updated = await c.env.DB.prepare(`SELECT * FROM orders WHERE id = ?`).bind(orderId).first<any>();
+  if (updated?.status !== "fulfilled") {
+    throw new ApiError(500, "No se pudo verificar que la orden haya quedado entregada");
+  }
+  if (result.confirmed) {
+    await audit(c.env.DB, c.get("user").id, "order.fulfill", "orders", orderId, {
+      before: { status: "paid" },
+      after: { status: "fulfilled" },
+      metadata: { delivery_tracking: "legacy_endpoint", delivery_id: result.deliveryId },
+    });
+  }
   return c.json({ ok: true, order: updated });
 });
 

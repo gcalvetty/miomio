@@ -45,6 +45,16 @@ const STATUS_LABELS: Record<string, string> = {
   fulfilled: "Entregada",
   cancelled: "Cancelada",
   expired: "Expirada",
+  // exchanges
+  completed: "Completado",
+  not_required: "No requerido",
+  // deliveries
+  preparing: "En preparaci\u00f3n",
+  dispatched: "Despachada",
+  delivered: "Entregada",
+  registered: "Registrada",
+  observation: "Observaci\u00f3n",
+  incident: "Incidencia",
   // payments
   received: "Recibido",
   verified: "Verificado",
@@ -86,7 +96,9 @@ export function statusTone(status?: string | null): Tone {
   switch (status) {
     case "paid":
     case "fulfilled":
+    case "completed":
     case "verified":
+    case "delivered":
     case "active":
     case "open":
     case "success":
@@ -96,18 +108,25 @@ export function statusTone(status?: string | null): Tone {
     case "reserved":
     case "received":
     case "new":
+    case "preparing":
+    case "pending":
     case "warning":
       return "warning";
     case "cancelled":
     case "expired":
     case "rejected":
+    case "incident":
     case "blocked":
     case "error":
     case "danger":
       return "danger";
+    case "dispatched":
+      return "accent";
     case "used":
     case "redeemed":
     case "read":
+    case "observation":
+    case "registered":
     case "info":
       return "info";
     default:

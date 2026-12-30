@@ -4,6 +4,8 @@ import { authRoutes, userRoutes } from "./auth";
 import { customerRoutes } from "./customers";
 import { catalogRoutes } from "./catalog";
 import { salesRoutes, processExpirations } from "./sales";
+import { exchangeRoutes } from "./exchanges";
+import { deliveryRoutes } from "./deliveries";
 import { cashRoutes, reportRoutes, processCashAutoClose } from "./cash";
 import { clubRoutes } from "./club";
 import { portalRoutes } from "./portal";
@@ -11,9 +13,61 @@ import { notificationRoutes, auditRoutes, settingsRoutes, dashboardRoutes } from
 
 const app = new Hono<AppEnv>();
 
+// Cabeceras de seguridad y no-cache para respuestas de la API (E2).
+app.use("*", async (c, next) => {
+  c.header("X-Content-Type-Options", "nosniff");
+  c.header("X-Frame-Options", "DENY");
+  c.header("Referrer-Policy", "no-referrer");
+  c.header("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  if (c.req.path.startsWith("/api/")) {
+    c.header("Cache-Control", "no-store");
+    c.header("Pragma", "no-cache");
+    if (!c.req.path.startsWith("/api/images/")) {
+      c.header("Content-Security-Policy", "default-src 'none'; frame-ancestors 'none'");
+    }
+  }
+  await next();
+});
+
+function isAllowedOrigin(c: { req: { header: (name: string) => string | undefined; url: string }; env: AppEnv["Bindings"] }): boolean {
+  const origin = c.req.header("origin");
+  if (!origin) return true; // clientes no navegador (pruebas/CLI) sin Origin
+  try {
+    const o = new URL(origin);
+    const reqUrl = new URL(c.req.url);
+    if (o.host === reqUrl.host) return true;
+    const env = String(c.env.ENVIRONMENT ?? "development").toLowerCase();
+    const local = (h: string) => h === "localhost" || h === "127.0.0.1" || h === "[::1]";
+    return env !== "production" && local(o.hostname) && local(reqUrl.hostname);
+  } catch {
+    return false;
+  }
+}
+
+// Defensa CSRF: valida Origin en metodos mutables y exige JSON/multipart
+// cuando hay cuerpo (los formularios HTML simples cross-site quedan fuera).
+app.use("/api/*", async (c, next) => {
+  const method = c.req.method.toUpperCase();
+  if (!["GET", "HEAD", "OPTIONS"].includes(method)) {
+    if (!isAllowedOrigin(c)) {
+      return c.json({ error: "Origen no permitido" }, 403);
+    }
+    const contentType = (c.req.header("content-type") ?? "").toLowerCase();
+    const isJson = contentType.includes("application/json");
+    const isMultipart = contentType.includes("multipart/form-data");
+    const contentLength = c.req.header("content-length");
+    const transferEncoding = c.req.header("transfer-encoding");
+    const mayBeEmpty = contentLength === "0" || (!contentLength && !transferEncoding);
+    if (!isJson && !isMultipart && !mayBeEmpty) {
+      return c.json({ error: "Content-Type no permitido" }, 415);
+    }
+  }
+  await next();
+});
+
 app.onError((err, c) => {
   if (err instanceof ApiError) {
-    return c.json({ error: err.message }, err.status as any);
+    return c.json({ error: err.message, ...(err.code ? { code: err.code } : {}) }, err.status as any);
   }
   console.error("unhandled_error", err);
   return c.json({ error: "Error interno del servidor" }, 500);
@@ -80,6 +134,8 @@ app.route("/api/users", userRoutes);
 app.route("/api/customers", customerRoutes);
 app.route("/api", catalogRoutes);
 app.route("/api", salesRoutes);
+app.route("/api", exchangeRoutes);
+app.route("/api", deliveryRoutes);
 app.route("/api/cash", cashRoutes);
 app.route("/api/reports", reportRoutes);
 app.route("/api/club", clubRoutes);

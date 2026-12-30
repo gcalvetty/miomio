@@ -328,6 +328,9 @@ reportRoutes.get("/export", requirePerm("reports.read"), async (c) => {
     throw new ApiError(400, "type invalido (sales_by_day|sales_by_category|payments|cash_sessions)");
   }
   const csv = toCsv(rows, columns);
+  await audit(c.env.DB, c.get("user").id, "report.export", "reports", type, {
+    metadata: { type, from, to, rows: rows.length },
+  });
   return new Response(csv, {
     status: 200,
     headers: {

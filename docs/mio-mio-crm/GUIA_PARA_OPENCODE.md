@@ -1,6 +1,7 @@
 # Guía de trabajo para OpenCode --- MÍO MÍO CRM
 
-**Versión:** 1.0\
+**Versión:** 1.4\
+**Última actualización:** 29 de diciembre de 2026\
 **Uso:** guía de operación futura. No autoriza ejecutar cambios por sí
 misma.
 
@@ -189,3 +190,135 @@ resultado.
 
 OpenCode no debe afirmar que una tarea está terminada si solo preparó
 una propuesta o ejecutó pruebas parciales.
+
+## 9. Módulo de entregas: reglas aprobadas, estado técnico y evidencia
+
+La actualización 1.1 incorporó el estado documental aprobado del módulo
+de entregas. La actualización 1.2 registró su cierre técnico, evidencia y
+estado de migraciones. La actualización 1.3 incorpora las decisiones
+aprobadas el 29 de diciembre de 2026 sobre cancelaciones y `/fulfill`
+(D-34 y D-35). Ninguna de ellas amplía por sí misma la autorización de
+cambios.
+
+### Reglas aprobadas
+
+-   Permisos: `owner`, `superadmin` y `admin_general` tienen
+    `deliveries.read` y `deliveries.write`; `sales_staff` únicamente
+    `deliveries.read` y no tiene `deliveries.write`.
+-   Una entrega por orden.
+-   Solo las órdenes `paid` pueden iniciar una entrega.
+-   Estados: `pending`, `preparing`, `dispatched` y `delivered`;
+    despacho opcional.
+-   Listado, detalle y seguimiento mediante bitácora de eventos inmutable;
+    se registran responsable, fecha/hora y observaciones internas.
+-   Confirmar la entrega cambia la orden de `paid` a `fulfilled`; la
+    actualización de entrega, evento y orden es atómica.
+-   Cancelaciones con entregas abiertas (D-34): el cliente no puede
+    cancelar órdenes; `sales_staff` no tiene permisos para cancelar;
+    `owner`, `superadmin` y `admin_general` pueden gestionar excepciones.
+    Si una entrega ya fue despachada, no se permite cancelarla desde el
+    CRM sin una política específica aprobada. No se elimina ni altera el
+    historial de entregas.
+-   Endpoint `/fulfill` (D-35): se mantiene temporalmente por
+    compatibilidad y no debe convertirse en una vía alternativa para
+    confirmar entregas. La confirmación corresponde al flujo de entregas
+    mediante el estado `delivered`; se mantienen los controles de
+    permisos, auditoría y transacciones. Su posible eliminación se
+    evaluará posteriormente, verificando primero que no existan
+    dependencias.
+-   Notificaciones exclusivamente internas.
+-   Integración dentro del módulo Ventas.
+
+### Límites
+
+No incorporar tarifas, transportistas, entregas parciales,
+reprogramaciones, devoluciones, comprobantes no aprobados, movimientos
+adicionales de inventario ni reconocimiento automático de ventas. No
+modificar importes ni pagos. Las observaciones internas no deben ser
+visibles para clientes.
+
+### Implementación técnica y migraciones
+
+-   `0006_order_deliveries.sql` crea `order_deliveries`,
+    `order_delivery_events`, índices, triggers y los permisos
+    `deliveries.read` y `deliveries.write` con las asignaciones de D-31.
+    La API valida los permisos en el servidor y deniega por defecto.
+-   D1 local persistente de desarrollo identificada:
+    `crm/worker/wrangler.jsonc` entorno por defecto (`mio-mio-crm-dev`,
+    ID `00000000-0000-0000-0000-000000000000`), archivo
+    `9ba2b04...sqlite` en `.wrangler/state/v3/d1`. Allí se aplicaron en
+    orden `0005_order_exchanges.sql` y `0006_order_deliveries.sql` el 28
+    de diciembre de 2026, previo respaldo verificado.
+-   D1 local persistente de pruebas: entorno `env.test`
+    (`mio-mio-crm-test`, ID `00000000-0000-4000-8000-000000000001`),
+    archivo `37202af...sqlite`; permanece en `0001`–`0002` y no fue
+    modificada.
+-   Respaldo previo: `C:\Users\gcalv\AppData\Local\Temp\opencode\mio-crm-d1-dev-backup-20261228-212401\`
+    (base de 634 880 bytes, `integrity_check = ok`, manifiesto y copia de
+    metadatos; restauración probada en copia aislada). El estado remoto no
+    fue consultado ni verificado. Una autorización no equivale a una
+    ejecución.
+
+### Evidencia reportada (no auditoría independiente)
+
+-   De la clausura del 28 de diciembre de 2026 (no repetida el 29): SQL
+    21/21 PASS en D1 temporal aislada; API E2E 94/94 PASS en D1 temporal
+    aislada (incluye idempotencia y concurrencia); permisos/revocación
+    10/10 PASS en D1 temporal aislada; UI de navegador `admin_general`
+    PASS, `superadmin` PASS y `sales_staff` solo lectura PASS; build y
+    lint PASS en `crm/web`.
+-   Previa a esa clausura, no repetida: regresión de cambios de prendas
+    69/69 PASS (no se modificó código compartido); UI propietario PASS.
+
+### Pendientes
+
+No quedan pendientes de decisión sobre cancelaciones con entregas
+abiertas ni sobre `/fulfill`: ambos puntos quedaron resueltos por D-34 y
+D-35 el 29 de diciembre de 2026. La eventual eliminación de `/fulfill`
+queda sujeta a evaluar dependencias y a autorización posterior. Las
+pruebas de interfaz de `admin_general` y `superadmin` quedaron
+completadas el 28 de diciembre de 2026 y no figuran como pendientes.
+
+Esta actualización documental del 29 de diciembre de 2026 no ejecutó
+pruebas ni re-verificó el estado técnico de D-34 y D-35.
+
+## E2 --- Seguridad y Acceso (actualización 1.4, 29/12/2026)
+
+### Alcance implementado
+
+-   Backend: `auth.ts`, `mfa.ts`, `util.ts`, `index.ts`, `portal.ts`,
+    `misc.ts`, `cash.ts`; migración `0007_security_e2.sql`; frontend
+    `App.tsx`, `types.ts` y `modules/Settings.tsx`.
+-   MFA TOTP obligatoria para roles privilegiados y roles con
+    `users.manage`/`settings.manage`; códigos de recuperación de un solo
+    uso; sesiones administrativas de 8 h absolutas y 60 min de
+    inactividad con revocación; RBAC anti-escalada; auditoría
+    append-only con redacción de secretos; portal separado con
+    anti-enumeración, rate-limit y `dev_code` solo en `development`.
+-   La cadena `AUTH_ENCRYPTION_KEY` debe configurarse como secreto en
+    entornos reales; el respaldo local solo se admite fuera de producción.
+
+### Pruebas y comandos
+
+-   Suite aislada: `node crm\tests\e2\security-e2.test.mjs` desde la raíz
+    del repositorio. Crea D1 temporales con `fs.mkdtempSync` y
+    `--persist-to`, levanta `wrangler dev --local` en un puerto libre y
+    usa solo datos ficticios. No debe ejecutarse contra bases
+    persistentes ni producción.
+-   Resultado reportado: 78/78 PASS, 0 FAIL (log final en
+    `C:\Users\gcalv\AppData\Local\Temp\opencode\e2-security-test-run6.log`).
+    La evidencia no constituye auditoría independiente.
+-   Controles adicionales: `npm run build` y `npm run lint` en `crm/web`
+    PASS; `npx wrangler deploy --dry-run --outdir <tmp>` en
+    `crm/worker` PASS; `git diff --check` sin errores.
+
+### Límites y pendientes
+
+-   `0007_security_e2.sql` solo se aplicó en D1 temporales aisladas de
+    prueba; no se aplicó a la D1 local persistente de desarrollo
+    (`0001`–`0006`) ni a la de pruebas (`0001`–`0002`). No hubo
+    despliegue ni verificación remota.
+-   No se eligió proveedor de autenticación de pago ni se agregaron
+    dependencias/servicios con facturación. Quedan pendientes D-16, D-18,
+    D-29 y D-30; no se automatizó la retención de auditoría. No iniciar
+    E3 sin autorización expresa.
