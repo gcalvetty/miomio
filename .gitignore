@@ -25,6 +25,7 @@
 !/docs/mio-mio-crm/MATRIZ_DE_SEGURIDAD.md
 !/docs/mio-mio-crm/README.md
 !/docs/mio-mio-crm/REGISTRO_DE_DECISIONES.md
+!/docs/mio-mio-crm/CONTRATO_CATALOGO_CSV_JSON.md
 
 # Salidas locales de Wrangler no aptas para una entrega de codigo
 /crm/worker/dev-local.*.txt

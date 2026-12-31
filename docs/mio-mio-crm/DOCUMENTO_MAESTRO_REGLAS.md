@@ -1,8 +1,8 @@
 # Documento maestro de reglas --- MÍO MÍO CRM
 
-**Versión documental:** 1.5\
+**Versión documental:** 1.7\
 **Fecha de consolidación:** 25 de diciembre de 2026\
-**Última actualización:** 29 de diciembre de 2026\
+**Última actualización:** 30 de diciembre de 2026\
 **Estado:** consolidación documental; no constituye evidencia de
 implementación. La actualización 1.1 incorporó las decisiones aprobadas
 del módulo de entregas sin modificar el inventario de reglas; la 1.2
@@ -14,7 +14,12 @@ evidencia de E2 (Seguridad y Acceso) a `README.md`,
 `MATRIZ_DE_SEGURIDAD.md`, `MATRIZ_DE_PERMISOS.md` y
 `REGISTRO_DE_DECISIONES.md`; la 1.5 mantiene el inventario de reglas y
 remite el estado y la evidencia de E3 (Catálogo), junto con los bloqueos
-D-01, D-02 y D-03, a los mismos documentos.
+D-01, D-02 y D-03, a los mismos documentos; la 1.6 registra la aprobación
+documental de D-03.1 a D-03.12 y remite el contrato consolidado
+`CONTRATO_CATALOGO_CSV_JSON.md`, sin modificar el inventario de reglas ni
+declarar implementación; la 1.7 corrige la consolidación de D-03 para
+distinguir decisiones aprobadas, definiciones contractuales, propuestas
+técnicas pendientes e implementación pendiente.
 
 ## 1. Propósito y alcance
 
@@ -742,3 +747,49 @@ auditoría independiente ni autoriza producción. No se agregó migración
 (se mantiene `0001`–`0007`) y no se modificaron las D1 persistentes. Las
 reglas y decisiones pendientes o en conflicto permanecen en su estado
 documental sin resolución por inferencia.
+
+## 12. Aprobación documental de D-03 --- Contrato de catálogo CSV/JSON (30/12/2026)
+
+La versión documental 1.7 no modifica el inventario de reglas ni su
+recuento. Registra que el usuario aprobó el 30 de diciembre de 2026 las
+doce decisiones D-03.1 a D-03.12, consolidadas en
+`CONTRATO_CATALOGO_CSV_JSON.md` (documento 1.2, esquema `catalog.v1`). La
+propuesta `PROPUESTA_CONTRATO_CATALOGO_CSV_JSON.md` se conserva intacta
+como antecedente. La regla 066 permanece aprobada y su implementación de
+importación/exportación CSV/JSON sigue pendiente de autorización y
+desarrollo: no existen endpoints, UI, tablas de integración, permisos RBAC
+nuevos ni pruebas de importación.
+
+- D-03.1–D-03.12: aprobadas documentalmente (detalle en el contrato y en
+  `REGISTRO_DE_DECISIONES.md`, sección 10), distinguiendo lo aprobado de
+  las propuestas técnicas pendientes.
+- Campos mínimos aprobados del origen: `id`, `nombre`, `categoria`,
+  `precio`, `activo`. Los nombres canónicos del CSV/JSON y las reglas
+  concretas de campo son propuesta pendiente de validación.
+- D-01: Google Sheets conserva la autoridad inicial del catálogo; no se
+  declara a D1 fuente de verdad ni se ejecuta corte (D-25).
+- D-02: la propagación a la tienda sigue pendiente; no se declara
+  integración implementada ni se modifica la tienda pública/PWA.
+- D-05: sigue parcialmente resuelta; los permisos `catalog.import`,
+  `catalog.import.review`, `catalog.import.approve` y `catalog.export`
+  quedan aprobados por D-03.12, con asignación de roles pendiente y sin
+  implementación en RBAC.
+- Pendientes de verificación: estructura y contenido real de Sheets, Apps
+  Script y Drive; estabilidad de `id` y persistencia de `submission_id`;
+  URLs reales de imagen; volumen real; cuotas Cloudflare/D1 (D-20) para
+  validar 5 MB, 1.000 registros, 60 segundos y una importación simultánea
+  por usuario.
+- Pendientes de decisión/definición: tabla de correspondencia de
+  categorías; tallas `6-12M`/`1`; nombres canónicos y reglas de campo;
+  correspondencia de `activo`; protocolo de URL; estrategia concreta de
+  actualización; parámetros técnicos propuestos; asignación de permisos a
+  roles; doble control para precios/costos/archivado; extensión de esquema
+  para campos sin destino; unidad menor/política monetaria global; nuevos
+  `source_system`; retención de staging/reportes (D-29).
+- R2 sigue siendo destino previsto (D-19), no habilitado; la importación no
+  descarga, copia ni elimina imágenes.
+- D-19, D-20, D-25, D-27, D-29 y D-30 no cambian; E4 y E5 no se autorizan.
+- La contradicción del Plan Maestro V1.4.1, sección 6.4 (unidad menor con
+  moneda explícita) frente a D-03.6 para `catalog.v1` (entero BOB) se
+  documenta en el contrato (sección 20) sin modificar el Plan Maestro y sin
+  declarar resuelta la política monetaria global.
