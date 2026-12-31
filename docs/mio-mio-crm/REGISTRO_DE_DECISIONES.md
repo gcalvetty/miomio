@@ -1,11 +1,17 @@
 # Registro de decisiones --- MÍO MÍO CRM
 
-**Versión:** 1.5\
-**Última actualización:** 29 de diciembre de 2026\
+**Versión:** 1.7\
+**Última actualización:** 30 de diciembre de 2026\
 **Base:** decisiones recuperadas del historial y Plan Maestro V1.4.1.\
 **Regla:** una decisión antigua pendiente puede quedar resuelta por una
 aprobación posterior demostrable; no se reescribe la historia del
-documento anterior.
+documento anterior.\
+**Actualización 1.7:** corrige la consolidación documental de D-03.1 a
+D-03.12 (sección 10) para distinguir decisiones aprobadas, definiciones
+contractuales, propuestas técnicas pendientes e implementación pendiente.
+La actualización 1.6 había registrado la aprobación documental y el
+contrato `CONTRATO_CATALOGO_CSV_JSON.md`; la implementación de importación
+y exportación sigue pendiente.
 
 ## 1. Decisiones D-01 a D-30
 
@@ -19,9 +25,10 @@ documento anterior.
   D-02              Propagación de catálogo/stock a Pendiente         No se eligió integración definitiva; no
                     tienda                                            modificar tienda.
 
-  D-03              Contrato definitivo CSV         Parcialmente      Regla 066 define
-                                                    resuelta          validación/preview/auditoría/permisos;
-                                                                      faltan mapeos/campos definitivos.
+  D-03              Contrato definitivo CSV         Aprobada          D-03.1–D-03.12 aprobadas el
+                                                    documentalmente   30/12/2026; contrato catalog.v1
+                                                                      e importación/exportación;
+                                                                      implementación pendiente.
 
   D-04              Flujo manual de pedidos         Parcialmente      Canal y límites definidos; completar
                     WhatsApp                        resuelta          flujo y estados.
@@ -203,6 +210,11 @@ documento anterior.
     merge en `main`, documentación y pruebas en D1 temporal aislada. Sin
     producción, despliegue, tienda pública, Google Sheets real,
     movimientos de inventario, datos reales ni gastos.
+-   Consolidación documental D-03 (30 de diciembre de 2026): autorización
+    específica del usuario para aprobar y consolidar las decisiones
+    D-03.1 a D-03.12 en `CONTRATO_CATALOGO_CSV_JSON.md` y actualizar la
+    documentación oficial. Sin cambios de código, migraciones, conexiones
+    externas, datos comerciales, Git ni despliegue.
 -   La aprobación delegada de reglas técnicas no autoriza gastos,
     contratos, cambios comerciales, migraciones, Git ni producción.
 
@@ -418,3 +430,60 @@ lectura al 28 de diciembre de 2026):**
     `wrangler deploy --dry-run` en `crm/worker` PASS; `git diff --check`
     sin errores; sin dependencias nuevas ni credenciales reales. Log en
     `C:\Users\gcalv\AppData\Local\Temp\opencode\e3-catalog-test-run2.log`.
+
+## 10. D-03 --- Contrato de catálogo CSV/JSON (30/12/2026)
+
+**Actualización:** 30 de diciembre de 2026 (versión documental 1.7;
+corrección de coherencia). El usuario aprobó expresamente las doce
+decisiones D-03.1 a D-03.12 y su consolidación en
+`CONTRATO_CATALOGO_CSV_JSON.md` (documento 1.2, esquema `catalog.v1`). La
+propuesta `PROPUESTA_CONTRATO_CATALOGO_CSV_JSON.md` se conserva intacta
+como antecedente. La aprobación es **documental**: no implementa
+importadores, exportadores, endpoints, tablas, permisos RBAC ni
+integraciones, y no modifica D-01, D-02 ni la sección 9 (histórica de E3).
+Las propuestas técnicas, los nombres de campo no aprobados y las
+definiciones pendientes se marcan como tales.
+
+| ID | Decisión | Estado | Alcance aprobado |
+| --- | --- | --- | --- |
+| D-03.1 | Campos obligatorios mínimos | Aprobada documentalmente; nombres canónicos pendientes de validación | Campos mínimos aprobados del origen: `id`, `nombre`, `categoria`, `precio`, `activo`. El contrato `catalog.v1` queda definido documentalmente; los nombres canónicos del CSV/JSON (incluidos `product_external_id`, `product_name`, `category_code`, `price_bob`, `product_status`, `variant_code`), metadatos y opcionales son propuesta de contrato pendiente de validación. |
+| D-03.2 | Identificadores internos y externos | Aprobada documentalmente; nombres de campo pendientes de validación | IDs internos D1 (`prd_`, `var_`, `pim_`) como identidad principal; `external_id_map` futuro con unicidad por `(system, entity_type, external_id)`; `sku` comercial secundario no universal; identificación de variante dentro del producto según reglas que se validen (el nombre `variant_code` es propuesta); coincidencia exacta por ID externo verificado, sin similitud; correspondencia registrada atómicamente; IDs internos no se aceptan salvo restauración controlada con `source_system=crm`. |
+| D-03.3 | Estabilidad de identificadores del origen | Aprobada; verificación pendiente | No asumir que `id` de Sheets ni `submission_id` sean únicos, estables o inmutables. Verificar en inspección autorizada antes de aprobar actualizaciones; hasta entonces solo carga inicial en creación con revisión humana y sin actualizaciones automáticas, o acordar otro identificador estable. |
+| D-03.4 | Categorías y correspondencias | Aprobada; tabla de correspondencia pendiente de decisión | Importación solo referencia `categories.code` existente y activa; no crea, renombra, activa ni desactiva categorías; no acepta `category_id` interno; no inventa correspondencia desde `niñas`/`niños`/`bebés`; se requiere tabla explícita aprobada por el negocio; `subcategoria`/`temporada` no se convierten en categorías; `categories` en JSON es referencia de solo lectura. |
+| D-03.5 | Productos y variantes | Aprobada documentalmente; nombres y reglas de campo pendientes de validación | CSV una fila por variante; agrupación de filas bajo un producto requiere identificadores externos verificados y reglas de consistencia; JSON `variants[]` anidado (propuesta); al menos una variante; tallas canónicas D1 para ropa y texto libre <=60 para peluches; normalización `0-3M`→`0-3`, `3-6M`→`3-6`; `6-12M` y `1` requieren cambio de código separado; no derivar identificador de variante en silencio; no importar `product_id`; atributos cambiables solo con actualización confirmada. Los nombres `product_external_id` y `variant_code` y sus reglas concretas son propuesta de contrato pendiente de validación. |
+| D-03.6 | Precios, costos y moneda | Aprobada para `catalog.v1`; contradicción superior pendiente | Importes CRM enteros en BOB para `catalog.v1`; no redondear ni convertir automáticamente; no asumir BOB si la moneda de origen no está identificada; no inferir el costo a partir del precio de venta; `cost_bob` nullable; rechazo en cuarentena de decimales, coma, símbolos o moneda no identificada/distinta conservando valor original. Contradicción con Plan Maestro 6.4 (unidad menor con moneda explícita) pendiente de resolución de alcance superior; no se modifica el Plan Maestro ni se declara resuelta la política monetaria global. |
+| D-03.7 | Stock e inventario | Aprobada documentalmente | La importación no modifica `stock_qty` ni crea/actualiza `inventory_movements`; la observación de stock de origen (campo propuesto `source_stock_qty`) no es stock vendible ni autoritativo; `stock_mirror` es tabla futura no creada; mientras no exista, el valor se reporta y no se persiste; D-01, D-07, D-25 y E5 no cambian. |
+| D-03.8 | Imágenes y almacenamiento | Aprobada; protocolo y almacenamiento pendientes | `url_imagen` es referencia externa; la importación no descarga, copia ni elimina imágenes (incluido Drive→R2); conservar validación de acceso, legitimidad, formato y tamaño; R2 es destino previsto D-19 no implementado; sin borrado de imágenes por ausencia; protocolo permitido, límite de URL y representación CSV/JSON quedan como definición técnica pendiente; copia a R2 sujeta a D-19 y decisión separada. |
+| D-03.9 | Campos sin destino y fechas | Aprobada; correspondencia de `activo` pendiente | `activo` permanece entre los campos mínimos del origen; su correspondencia exacta con el estado interno del CRM está pendiente de definición (no se presenta `true`→`active`/`false`→`archived` como aprobado); `variant_active` es propuesta técnica; `subcategoria`, `temporada`, `destacado`, `es_novedad`, `fecha_ingreso` y `fecha_publicacion` se conservan en reporte/staging como columnas de origen no aplicadas, sin descartarse; extensión de esquema requiere decisión separada; `moneda` se rige por D-03.6; `source_updated_at` es propuesta técnica opcional y sin él no hay actualización automática; no confundir fechas con `created_at`/`updated_at`. |
+| D-03.10 | Duplicados, conflictos y actualizaciones | Aprobada; estrategia concreta pendiente | Clasificación de registros y de duplicados/conflictos; vista previa de datos actuales y previstos; confirmación antes de actualizar; no sobrescribir automáticamente; no eliminar por ausencia; idempotencia, atomicidad y controles de concurrencia; auditoría de quién autoriza y ejecuta. La estrategia predeterminada `create_only`, `unchanged`, `update_candidate`, `stale`, hash normalizado, SKU en conflicto y cuarentena son propuesta técnica pendiente de validación, no decisiones aprobadas. |
+| D-03.11 | Formatos, validaciones y límites | Aprobada; validación técnica pendiente | CSV RFC 4180 y JSON UTF-8, sin compresión ni multicarga; metadatos `schema_version=catalog.v1` y `source_system` aprobado; `Idempotency-Key` obligatoria en confirmación; límites iniciales aprobados: 5 MB por archivo, máximo 1.000 registros por importación, tiempo máximo de procesamiento 60 segundos y una importación simultánea por usuario; rechazo previo; retención según D-29. Límites iniciales sujetos a validación técnica D-20. Otros parámetros (10.000 filas/variantes, 5.000 productos, 64 columnas, profundidad JSON 6, paginación 100–200) son propuesta técnica pendiente de evaluación, no límites aprobados. |
+| D-03.12 | Responsables, permisos y autorizaciones | Aprobada; asignación de roles e implementación pendientes | Permisos `catalog.import`, `catalog.import.review`, `catalog.import.approve` y `catalog.export`; separación entre preparar, importar, revisar conflictos, aprobar, ejecutar y consultar auditoría; asignación concreta de permisos a roles pendiente de definición y aprobación (no se asigna automáticamente a `owner`, `superadmin`, `admin_general` ni `sales_staff`); no ampliar `products.read`/`products.write` por inferencia; doble control pendiente de decisión; implementación en RBAC pendiente; D-05 continúa parcialmente resuelta en lo general. |
+
+**Pendientes registrados:**
+
+-   **Verificación:** estructura y contenido real de Google Sheets, Apps
+    Script y Drive; unicidad, estabilidad e inmutabilidad de `id`;
+    persistencia de `submission_id`; URLs reales de imagen; volumen real;
+    cuotas Cloudflare/D1 (D-20) para validar 5 MB, 1.000 registros, 60
+    segundos y una importación simultánea por usuario.
+-   **Decisión/definición pendiente:** tabla de correspondencia de
+    categorías; ampliación de tallas D1 (`6-12M`, `1`); nombres canónicos
+    y reglas de campo (`product_external_id`, `variant_code`, etc.);
+    correspondencia de `activo` con el estado interno; protocolo de URL de
+    imágenes; estrategia concreta de actualización; parámetros técnicos
+    propuestos; asignación de permisos a roles; doble control para
+    precios/costos o archivado; extensión de esquema para campos sin
+    destino; unidad menor/política monetaria global; nuevos `source_system`;
+    retención de staging/reportes (D-29).
+-   **Implementación (no autorizada por esta consolidación):** importador
+    y exportador, endpoints, UI, tablas futuras (`external_id_map`,
+    `integration_runs`, `integration_operations`/staging, `data_conflicts`,
+    `stock_mirror`), permisos `catalog.import`,
+    `catalog.import.review`, `catalog.import.approve` y `catalog.export`
+    en RBAC, auditoría de importación/exportación, validaciones y flujos;
+    R2 de producción.
+-   **Sin cambios:** D-01 (Sheets conserva la autoridad inicial), D-02
+    (integración con la tienda pendiente), D-05, D-19, D-20, D-25, D-27,
+    D-29 y D-30. R2 sigue como destino previsto no implementado; E4 no se
+    autoriza. El contrato completo y las contradicciones documentales
+    constan en `CONTRATO_CATALOGO_CSV_JSON.md`.

@@ -1,11 +1,15 @@
 # Matriz de permisos --- MÍO MÍO CRM
 
-**Versión:** 1.5\
-**Última actualización:** 29 de diciembre de 2026\
+**Versión:** 1.7\
+**Última actualización:** 30 de diciembre de 2026\
 **Estado:** matriz de gobierno documental. Los permisos del módulo de
 entregas y del catálogo ya están implementados técnicamente y
 verificados; los demás dominios requieren traducción a permisos técnicos
-antes de su implementación.
+antes de su implementación. La versión 1.7 corrige la sección 10 con los
+cuatro permisos aprobados por D-03.12 (`catalog.import`,
+`catalog.import.review`, `catalog.import.approve` y `catalog.export`),
+que aún no están implementados en RBAC y cuya asignación a roles queda
+pendiente de definición y aprobación.
 
 ## 1. Roles
 
@@ -300,3 +304,46 @@ creó códigos de permiso nuevos: reutiliza los permisos de catálogo de
 -   La evidencia es reportada por OpenCode y no constituye auditoría
     independiente. D-05 (permisos granulares por acción/objeto) sigue
     pendiente; no se amplió el alcance de permisos por inferencia.
+
+## 10. Permisos de importación/exportación de catálogo (D-03.12)
+
+**Actualización:** 30 de diciembre de 2026 (versión documental 1.7;
+corrección de coherencia). Decisión de gobierno **aprobada documentalmente**
+en cuanto a los códigos de permiso; asignación a roles e implementación en
+RBAC **pendientes**. Esta sección no declara existentes los permisos ni
+amplía `products.read`, `products.write` o `inventory.write`.
+
+### 10.1 Permisos específicos aprobados
+
+| Permiso aprobado | Ámbito | Asignación a roles |
+| --- | --- | --- |
+| `catalog.import` | Importación de catálogo (etapa de importación; relación exacta con preparar/ejecutar pendiente de definición) | **Pendiente de definición y aprobación** |
+| `catalog.import.review` | Revisión de conflictos y clasificación | **Pendiente de definición y aprobación** |
+| `catalog.import.approve` | Aprobación de importaciones | **Pendiente de definición y aprobación** |
+| `catalog.export` | Exportación de catálogo CSV/JSON | **Pendiente de definición y aprobación** |
+
+-   La asignación concreta de estos permisos a roles queda **pendiente de
+    definición y aprobación**. No se asigna automáticamente a `owner`,
+    `superadmin`, `admin_general` ni `sales_staff`.
+-   Se mantiene la separación entre preparar, importar, revisar conflictos,
+    aprobar, ejecutar y consultar auditoría.
+-   La exigencia de doble control para cambios sensibles está pendiente de
+    decisión.
+-   No se amplían por inferencia los permisos actuales de catálogo.
+
+### 10.2 Estado técnico
+
+-   `catalog.import`, `catalog.import.review`, `catalog.import.approve` y
+    `catalog.export` **no existen** todavía en migraciones, RBAC ni código;
+    los permisos técnicos de catálogo siguen siendo `products.read`,
+    `products.write` e `inventory.write` (sección 9).
+-   Su implementación requiere migración versionada, asignación por rol
+    aprobada, validación en servidor, pruebas de 401/403 y auditoría; no
+    fue autorizada por esta consolidación.
+-   D-05 (permisos granulares por acción/objeto) continúa parcialmente
+    resuelta en lo general. La política de exportación se regirá por la
+    asignación de roles que se apruebe; no se asume asignación por esta
+    consolidación.
+-   Evidencia de la aprobación: `REGISTRO_DE_DECISIONES.md` (sección 10) y
+    `CONTRATO_CATALOGO_CSV_JSON.md` (secciones 18 y 19). No hubo cambios de
+    código ni de RBAC en esta actualización.

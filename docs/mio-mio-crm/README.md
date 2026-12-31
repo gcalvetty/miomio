@@ -1,22 +1,33 @@
 # Paquete documental MÍO MÍO CRM
 
-**Versión documental:** 1.5\
-**Última actualización:** 29 de diciembre de 2026\
+**Versión documental:** 1.7\
+**Última actualización:** 30 de diciembre de 2026\
 **Estado:** documentación reconstruida y conciliada con la evidencia
 disponible. No representa auditoría independiente ni autorización de
 despliegue. La versión 1.4 incorporó el estado y la evidencia de E2
 (Seguridad y Acceso); la 1.5 agrega el estado y la evidencia de E3
-(Catálogo) y explicita los bloqueos de D-01, D-02 y D-03.
+(Catálogo) y explicita los bloqueos de D-01, D-02 y D-03; la 1.6 incorpora
+la aprobación documental de D-03.1 a D-03.12 y el contrato consolidado
+`CONTRATO_CATALOGO_CSV_JSON.md`; la 1.7 corrige la consolidación para
+distinguir decisiones aprobadas, definiciones contractuales, propuestas
+técnicas pendientes e implementación pendiente. La implementación de
+importación y exportación CSV/JSON sigue pendiente.
 
 ## Artefactos
 
-Contiene cinco artefactos consolidados:
+Contiene cinco artefactos consolidados y, desde la versión 1.6, el
+contrato consolidado de catálogo:
 
 - DOCUMENTO_MAESTRO_REGLAS.md
 - MATRIZ_DE_PERMISOS.md
 - MATRIZ_DE_SEGURIDAD.md
 - REGISTRO_DE_DECISIONES.md
 - GUIA_PARA_OPENCODE.md
+- CONTRATO_CATALOGO_CSV_JSON.md (contrato `catalog.v1`, aprobado
+  documentalmente; implementación pendiente)
+
+`PROPUESTA_CONTRATO_CATALOGO_CSV_JSON.md` se conserva sin modificar como
+antecedente del 29 de diciembre de 2026.
 
 Este README actúa como índice y resume el estado documental.
 
@@ -126,6 +137,11 @@ facturación y sin credenciales reales.
 
 ## Estado de E3 --- Catálogo (29/12/2026)
 
+> Nota de la actualización 1.6 (30/12/2026): el bloqueo por D-03 descrito
+> en esta sección corresponde al estado del 29/12/2026. D-03 fue aprobada
+> documentalmente el 30/12/2026; la importación/exportación CSV/JSON sigue
+> pendiente de implementación y autorización expresa. Ver "Estado de D-03".
+
 E3 fue autorizada dentro de su alcance controlado (incluido commit, push
 y merge en `main`) sin desplegar a producción, sin tocar la tienda
 pública ni Google Sheets real, y sin modificar stock ni movimientos de
@@ -208,6 +224,64 @@ inventario.
   D-18, D-29 y D-30; reglas 028, 063, 064 y 065 pendientes; 032 y 062 en
   conflicto documental; 004 con cotejo pendiente.
 
+## Estado de D-03 --- Contrato de catálogo CSV/JSON (30/12/2026)
+
+**Actualización documental 1.7 (corrección de coherencia).** El usuario
+aprobó el 30 de diciembre de 2026 las doce decisiones D-03.1 a D-03.12.
+El contrato consolidado está en `CONTRATO_CATALOGO_CSV_JSON.md`
+(documento 1.2, esquema `catalog.v1`);
+`PROPUESTA_CONTRATO_CATALOGO_CSV_JSON.md` se conserva intacta como
+antecedente.
+
+- **Aprobado documentalmente:** campos mínimos del origen `id`, `nombre`,
+  `categoria`, `precio`, `activo`; IDs internos D1 como identidad
+  principal y `external_id_map` futuro; verificación de estabilidad de
+  `id`/`submission_id`; categorías de origen y comerciales diferenciadas
+  sin mapeo automático; CSV con una fila por variante y agrupación bajo
+  producto mediante identificadores externos verificados y reglas de
+  consistencia; precios y costos enteros en BOB para `catalog.v1` sin
+  redondeo, conversión ni inferencia de costo; importación sin tocar
+  inventario; `url_imagen` como referencia externa sin descarga, copia ni
+  eliminación automática; campos sin destino conservados en
+  reporte/staging; clasificación de registros, duplicados y conflictos;
+  vista previa y confirmación antes de actualizar, sin sobrescritura
+  automática ni borrado por ausencia; idempotencia, atomicidad,
+  concurrencia y auditoría; límites iniciales 5 MB, 1.000 registros, 60
+  segundos y una importación simultánea por usuario; permisos
+  `catalog.import`, `catalog.import.review`, `catalog.import.approve` y
+  `catalog.export` con separación de funciones.
+- **Propuestas técnicas pendientes de validación (no aprobadas):** nombres
+  canónicos como `product_external_id`, `variant_code`, `product_name` o
+  `product_status` y reglas concretas de obligatoriedad/unicidad;
+  protocolo de URL de imágenes; correspondencia `activo`→estado interno;
+  estrategia concreta de actualización (`create_only`, `stale`, hash, etc.);
+  parámetros técnicos 10.000 filas/variantes, 5.000 productos, 64
+  columnas, profundidad JSON 6, paginación 100–200 y longitudes de campo;
+  representación CSV/JSON de imágenes. Nada de esto se presenta como
+  decisión aprobada.
+- **Implementación pendiente:** importador/exportador, endpoints, UI,
+  tablas futuras (`external_id_map`, `integration_runs`,
+  `integration_operations`, `data_conflicts`, `stock_mirror`), permisos
+  en RBAC, asignación de roles, auditoría de importación/exportación,
+  validaciones y pruebas. Nada de esto fue implementado ni autorizado por
+  esta consolidación.
+- **Pendientes de verificación:** estructura y contenido real de Google
+  Sheets, Apps Script y Drive; unicidad, estabilidad e inmutabilidad de
+  `id` y persistencia de `submission_id`; URLs reales de imagen; volumen
+  real; cuotas Cloudflare/D1 (D-20).
+- **Pendientes de decisión/definición:** tabla de correspondencia de
+  categorías; ampliación de tallas D1 (`6-12M`, `1`); nombres canónicos y
+  reglas de campo; correspondencia de `activo`; protocolo de URL;
+  estrategia concreta de actualización; asignación de permisos a roles;
+  doble control para precios/costos/archivado; extensión de esquema para
+  campos sin destino; unidad menor y política monetaria global; nuevos
+  `source_system`; retención de staging/reportes (D-29).
+- **Sin cambios:** D-01 (Sheets conserva la autoridad inicial), D-02
+  (integración con la tienda pendiente), D-05, D-19, D-20, D-25, D-27,
+  D-29 y D-30; R2 sigue como destino previsto no implementado; E4 no está
+  autorizada. No se modificó código, migraciones, configuración ni
+  `.gitignore`.
+
 ## Estado de migraciones (verificación de solo lectura al 28/12/2026)
 
 | Migración | D1 local `mio-mio-crm-dev` (desarrollo, `9ba2b04...sqlite`) | D1 local `mio-mio-crm-test` (pruebas, `37202af...sqlite`) | D1 temporales aisladas de pruebas | Estado remoto |
@@ -272,3 +346,17 @@ No se agregó migración ni se modificaron las D1 persistentes; no se
 consultó el estado remoto ni se desplegó a producción. La importación
 CSV/JSON y la sincronización con la tienda permanecen bloqueadas por
 D-03, D-01 y D-02, respectivamente.
+
+La actualización 1.6 del 30 de diciembre de 2026 registra la aprobación
+documental de D-03 (D-03.1–D-03.12) y el contrato consolidado; la
+importación/exportación CSV/JSON sigue pendiente de implementación y
+autorización expresa. D-01 y D-02 conservan su estado. No se modificó
+código, migraciones, configuración ni bases de datos.
+
+La actualización 1.7 del 30 de diciembre de 2026 corrige la consolidación
+documental de D-03 en los siete documentos de `docs/mio-mio-crm/` para
+distinguir decisiones aprobadas, definiciones contractuales, propuestas
+técnicas pendientes e implementación pendiente, sin modificar código,
+migraciones, configuración, `.gitignore`, la propuesta original ni
+ejecutar operaciones Git. D-01, D-02, D-05, D-19, D-20, D-25, D-27, D-29
+y D-30 conservan su estado; E4/E5 no se autorizan.

@@ -1,9 +1,14 @@
 # Guía de trabajo para OpenCode --- MÍO MÍO CRM
 
-**Versión:** 1.5\
-**Última actualización:** 29 de diciembre de 2026\
+**Versión:** 1.7\
+**Última actualización:** 30 de diciembre de 2026\
 **Uso:** guía de operación futura. No autoriza ejecutar cambios por sí
-misma.
+misma. La versión 1.6 registró la aprobación documental de D-03.1 a
+D-03.12 y remitió al contrato consolidado
+`CONTRATO_CATALOGO_CSV_JSON.md`; la versión 1.7 corrige la consolidación
+para distinguir decisiones aprobadas, definiciones contractuales,
+propuestas técnicas pendientes e implementación pendiente. La
+implementación de importación/exportación sigue pendiente y no autorizada.
 
 ## 1. Contexto del proyecto
 
@@ -389,3 +394,114 @@ por estar bloqueadas por D-03, D-01 y D-02.
 -   Quedan vigentes D-05, D-16, D-18, D-29 y D-30, las reglas pendientes
     028 y 063–065, los conflictos 032 y 062, y el cotejo pendiente de 004.
     No iniciar E4 sin autorización expresa.
+
+## D-03 --- Contrato de catálogo CSV/JSON (actualización 1.7, 30/12/2026)
+
+**Decisiones aprobadas documentalmente; contrato definido documentalmente;
+implementación no autorizada.** El usuario aprobó el 30/12/2026 las
+decisiones D-03.1 a D-03.12 consolidadas en
+`CONTRATO_CATALOGO_CSV_JSON.md` (documento 1.2, `catalog.v1`). La
+propuesta `PROPUESTA_CONTRATO_CATALOGO_CSV_JSON.md` se conserva como
+antecedente. La sección E3 anterior refleja el estado histórico del
+29/12/2026, cuando D-03 estaba pendiente.
+
+### Alcance aprobado (resumen)
+
+-   Campos mínimos aprobados del origen: `id`, `nombre`, `categoria`,
+    `precio`, `activo`.
+-   Identidad principal: IDs internos D1; correspondencia futura
+    `external_id_map`; coincidencia exacta por ID externo verificado, sin
+    similitud; `sku` secundario no universal. Los nombres canónicos como
+    `product_external_id` o `variant_code` son propuesta pendiente de
+    validación.
+-   No se asume estabilidad del `id` de Sheets ni de `submission_id`; sin
+    verificación no se habilitan actualizaciones desde Sheets.
+-   Categorías de origen y comerciales diferenciadas: sin mapeo automático
+    desde `niñas`/`niños`/`bebés`; tabla de correspondencia pendiente de
+    decisión.
+-   Productos y variantes: CSV una fila por variante; agrupación bajo
+    producto mediante identificadores externos verificados y reglas de
+    consistencia; al menos una variante; tallas D1 para ropa y texto libre
+    para peluches; `0-3M`→`0-3`, `3-6M`→`3-6`; `6-12M` y `1` no admitidas
+    sin cambio separado.
+-   Precios y costos para `catalog.v1`: enteros en BOB; sin redondeo ni
+    conversión automática; no asumir BOB si la moneda de origen no está
+    identificada; no inferir costo desde el precio; decimales, coma,
+    símbolos o moneda no identificada/distinta → cuarentena. Contradicción
+    con Plan Maestro 6.4 pendiente de resolución superior.
+-   Inventario: la importación no modifica `stock_qty` ni
+    `inventory_movements`; la observación de stock de origen no es stock
+    vendible; `stock_mirror` no existe.
+-   Imágenes: `url_imagen` es referencia externa; sin descarga, copia ni
+    eliminación automática (incluido Drive→R2); conservar validación de
+    acceso, legitimidad, formato y tamaño; protocolo permitido pendiente de
+    definición técnica; R2 sigue sujeto a D-19.
+-   Campos sin destino (`subcategoria`, `temporada`, `destacado`,
+    `es_novedad`, `fecha_ingreso`, `fecha_publicacion`) se conservan en
+    reporte/staging, no se descartan. `activo` permanece como campo mínimo;
+    su correspondencia con el estado interno está pendiente de definición.
+-   Duplicados y actualizaciones: clasificación de registros y conflictos;
+    vista previa de datos actuales y previstos; confirmación antes de
+    actualizar; no sobrescribir automáticamente; no eliminar por ausencia;
+    idempotencia, atomicidad y concurrencia; auditoría de quién autoriza y
+    ejecuta. La estrategia concreta (`create_only`, `stale`, hash, etc.) es
+    propuesta técnica pendiente, no aprobada.
+-   Límites iniciales aprobados, sujetos a validación técnica (D-20): 5 MB
+    por archivo, máximo 1.000 registros por importación, tiempo máximo de
+    procesamiento 60 segundos y una importación simultánea por usuario;
+    `Idempotency-Key` obligatoria. Otros parámetros (10.000 filas/variantes,
+    5.000 productos, 64 columnas, profundidad JSON 6, paginación 100–200)
+    son propuesta pendiente de evaluación, no límites aprobados.
+-   Permisos aprobados: `catalog.import`, `catalog.import.review`,
+    `catalog.import.approve` y `catalog.export`, con separación entre
+    preparar, importar, revisar conflictos, aprobar, ejecutar y consultar
+    auditoría. La asignación concreta a roles queda pendiente de definición
+    y aprobación; no se asigna automáticamente a `owner`, `superadmin`,
+    `admin_general` ni `sales_staff`. Implementación en RBAC pendiente.
+
+### Propuestas técnicas y definiciones pendientes (no aprobadas)
+
+-   Nombres canónicos del CSV/JSON (`product_external_id`, `variant_code`,
+    `product_name`, `product_status`, etc.) y reglas concretas de
+    obligatoriedad, unicidad y agrupación.
+-   Protocolo permitido de URL de imágenes, límite de URL y representación
+    CSV/JSON.
+-   Correspondencia exacta de `activo` con el estado interno del CRM.
+-   Estrategia concreta de clasificación y actualización (`create_only`,
+    `unchanged`, `update_candidate`, `stale`, hash, SKU en conflicto,
+    cuarentena).
+-   Parámetros técnicos propuestos: 10.000 filas/variantes, 5.000 productos,
+    64 columnas, profundidad JSON 6, paginación 100–200 y longitudes de
+    campo.
+
+### Lo que sigue prohibido sin autorización expresa
+
+-   Implementar importadores/exportadores, endpoints, UI, validaciones o
+    pruebas de importación.
+-   Crear tablas (`external_id_map`, `integration_runs`,
+    `integration_operations`, `data_conflicts`, `stock_mirror`),
+    migraciones o permisos RBAC nuevos.
+-   Conectar Google Sheets, Drive o Apps Script; descargar o transferir
+    imágenes; tocar R2 de producción.
+-   Modificar la tienda pública/PWA, declarar integración con tienda o
+    iniciar E4/E5.
+-   Tratar la aprobación documental como autorización de ejecución.
+
+### Pendientes antes de implementar
+
+-   Verificación: estructura y contenido real de Sheets, Apps Script y
+    Drive; unicidad, estabilidad e inmutabilidad de `id`; persistencia de
+    `submission_id`; URLs reales de imagen; volumen real; cuotas
+    Cloudflare/D1 (D-20) para validar 5 MB, 1.000 registros, 60 segundos y
+    una importación simultánea por usuario.
+-   Decisión/definición: tabla de correspondencia de categorías; tallas
+    `6-12M`/`1`; nombres canónicos y reglas de campo; correspondencia de
+    `activo`; protocolo de URL; estrategia concreta de actualización;
+    parámetros técnicos propuestos; asignación de permisos a roles; doble
+    control para precios/costos/archivado; extensión de esquema para campos
+    sin destino; unidad menor/política monetaria global; nuevos
+    `source_system`; retención de staging/reportes (D-29).
+-   D-01, D-02, D-05, D-19, D-20, D-25, D-27, D-29 y D-30 conservan su
+    estado. La contradicción con Plan Maestro 6.4 se documenta en el
+    contrato sin modificar el Plan Maestro ni declarar resuelta la política
+    monetaria global.

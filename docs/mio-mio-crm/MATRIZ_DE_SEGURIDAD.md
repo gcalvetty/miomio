@@ -1,12 +1,16 @@
 # Matriz de seguridad --- MÍO MÍO CRM
 
-**Versión:** 1.5\
-**Última actualización:** 29 de diciembre de 2026\
+**Versión:** 1.7\
+**Última actualización:** 30 de diciembre de 2026\
 **Alcance:** reglas 067--116.\
 **Estado:** matriz documental; no acredita auditoría independiente ni
 implementación en producción. La sección 5 incorpora controles,
 implementación verificada y evidencia reportada del módulo de entregas;
-la sección 7 incorpora los controles de E3 (Catálogo).
+la sección 7 incorpora los controles de E3 (Catálogo); la sección 8
+incorpora los controles futuros aprobados para importación/exportación de
+catálogo (D-03), pendientes de implementación, corregidos en la versión
+1.7 para no presentar como aprobados límites, permisos, protocolos o
+estrategias que son propuestas técnicas pendientes.
 
 ## 1. Criterios
 
@@ -468,3 +472,63 @@ constituye auditoría independiente ni autoriza producción.
     Estas pruebas no sustituyen auditoría independiente, restauración de
     respaldo en entorno aislado ni revisión de dependencias de toda la
     solución.
+
+## 8. Controles futuros de importación/exportación de catálogo (D-03)
+
+**Actualización:** 30 de diciembre de 2026 (versión documental 1.7;
+corrección de coherencia). Controles **aprobados documentalmente** en
+D-03.10 a D-03.12 y propuestas técnicas pendientes, todos **pendientes de
+implementación**. No acreditan controles existentes ni autorizan código,
+migraciones, conexiones externas o pruebas con datos reales.
+
+-   Autorización y mínimo privilegio: permisos `catalog.import`,
+    `catalog.import.review`, `catalog.import.approve` y `catalog.export`
+    (códigos aprobados en D-03.12; no existen aún en RBAC). La asignación
+    concreta a roles queda pendiente de definición y aprobación; no se
+    asigna automáticamente a `owner`, `superadmin`, `admin_general` ni
+    `sales_staff`. Se mantiene la separación entre preparar, importar,
+    revisar conflictos, aprobar, ejecutar y consultar auditoría.
+    Denegación por defecto en servidor, 401/403 y auditoría
+    `authz.denied` (reglas 071 y 073).
+-   Validación y vista previa (regla 066): validación estructural y de
+    campos antes de la vista previa; sin escritura en la vista previa;
+    clasificación de registros y conflictos; vista previa de datos
+    actuales y previstos; confirmación explícita antes de actualizar; sin
+    sobrescritura automática ni borrado por ausencia. La cuarentena visible
+    y el detalle de clasificación son propuesta técnica pendiente.
+-   Integridad e idempotencia (regla 082): idempotencia, atomicidad y
+    controles de concurrencia aprobados; `Idempotency-Key` obligatoria en
+    la confirmación (D-03.11); clave única en `integration_runs` (tabla
+    futura propuesta); control de concurrencia entre vista previa y
+    confirmación; lote atómico; no declarar éxito con resultado incierto
+    (regla 081).
+-   Inventario: la importación y la exportación no modifican `stock_qty` ni
+    `inventory_movements`; la observación de stock de origen no es stock
+    vendible y `stock_mirror` no existe (D-03.7, regla 047).
+-   Imágenes: `url_imagen` es referencia externa; no descarga, copia ni
+    eliminación automática (incluido Drive→R2); conservar validación de
+    acceso, legitimidad, formato y tamaño; protocolo permitido pendiente de
+    definición técnica; R2 es destino previsto sujeto a D-19; sin borrado
+    de imágenes por ausencia (D-03.8, regla 077).
+-   Exportaciones (regla 091): permiso `catalog.export` (código aprobado;
+    asignación de roles pendiente), `Content-Disposition: attachment`,
+    `Cache-Control: no-store`, nombre saneado, neutralización de fórmulas
+    en CSV y registro de auditoría sin contenido exportado.
+-   Auditoría y privacidad (reglas 066, 073, 083 y 091): eventos
+    append-only de vista previa, ejecución y exportación sin secretos ni
+    archivos completos; registro de quién autoriza y quién ejecuta; la
+    consulta de auditoría se separa de la ejecución; reportes y staging
+    sujetos a retención D-29; datos comerciales tratados como información
+    protegida.
+-   Límites iniciales aprobados (D-03.11, sujetos a D-20): 5 MB por
+    archivo, máximo 1.000 registros por importación, tiempo máximo de
+    procesamiento 60 segundos y una importación simultánea por usuario;
+    rechazo de archivos comprimidos, múltiples archivos, fórmulas y macros.
+    Otros parámetros (10.000 filas/variantes, 5.000 productos, 64 columnas,
+    profundidad JSON 6, paginación 100–200) son propuesta técnica
+    pendiente de evaluación, no límites aprobados.
+-   Dependencias sin cambios: D-01 (Sheets autoridad inicial), D-02
+    (tienda), D-05 (permisos granulares), D-19 (R2), D-20 (cuotas), D-25
+    (corte), D-29 (retención) y D-30 (entornos). E4 no se autoriza.
+-   Detalle completo en `CONTRATO_CATALOGO_CSV_JSON.md` (secciones 14 a 18
+    y 21) y `REGISTRO_DE_DECISIONES.md` (sección 10).
