@@ -1,6 +1,6 @@
 # Paquete documental MÍO MÍO CRM
 
-**Versión documental:** 1.8\
+**Versión documental:** 1.9\
 **Última actualización:** 31 de diciembre de 2026\
 **Estado:** documentación reconstruida y conciliada con la evidencia
 disponible. No representa auditoría independiente ni autorización de
@@ -10,11 +10,14 @@ despliegue. La versión 1.4 incorporó el estado y la evidencia de E2
 la aprobación documental de D-03.1 a D-03.12 y el contrato consolidado
 `CONTRATO_CATALOGO_CSV_JSON.md`; la 1.7 corrige la consolidación para
 distinguir decisiones aprobadas, definiciones contractuales, propuestas
-técnicas pendientes e implementación pendiente; la 1.8 registra la
-política monetaria global A (D-36, 31/12/2026), alinea D-03.6 y
-`catalog.v1` en tratamiento ALIGN y resuelve documentalmente la
-contradicción con el Plan Maestro 6.4, sin cambios técnicos. La
-implementación de importación y exportación CSV/JSON sigue pendiente.
+técnicas pendientes e implementación pendiente; la 1.8 registra la política
+monetaria global A (D-36, 31/12/2026), alinea D-03.6 y `catalog.v1` en
+tratamiento ALIGN y resuelve documentalmente la contradicción con el Plan
+Maestro 6.4, sin cambios técnicos; la 1.9 registra la aprobación documental
+de D-30 (Alternativa B: desarrollo y pruebas locales y producción remota
+única, sin staging remoto), con implementación y verificación de producción
+pendientes y sin cambios técnicos. La implementación de importación y
+exportación CSV/JSON sigue pendiente.
 
 ## Artefactos
 
@@ -133,10 +136,11 @@ facturación y sin credenciales reales.
   aisladas de prueba (la D1 local persistente de desarrollo sigue en
   `0001`–`0006` y la de pruebas en `0001`–`0002`); no se modificó la D1
   local persistente. Quedan pendientes de decisión/acceso D-16 (proveedor
-  de auth), D-18 (acceso de emergencia/recuperación operativa), D-29
-  (retención/revisión jurídica) y D-30 (topología de entornos); los
-  plazos de retención de auditoría no están automatizados. La prueba de
-  E2 reportada por OpenCode no constituye auditoría independiente.
+  de auth), D-18 (acceso de emergencia/recuperación operativa) y D-29
+  (retención/revisión jurídica); D-30 (topología de entornos) quedó
+  aprobada documentalmente el 31/12/2026 (ver estado D-30). Los plazos de
+  retención de auditoría no están automatizados. La prueba de E2 reportada
+  por OpenCode no constituye auditoría independiente.
 
 ## Estado de E3 --- Catálogo (29/12/2026)
 
@@ -224,7 +228,8 @@ inventario.
   implementó sincronización con la tienda ni se modificaron archivos de la
   tienda pública.
 - Pendientes que condicionan alcance: D-05 (permisos granulares), D-16,
-  D-18, D-29 y D-30; reglas 028, 063, 064 y 065 pendientes; 032 y 062 en
+  D-18 y D-29; D-30 quedó aprobada documentalmente el 31/12/2026 (ver
+  estado D-30); reglas 028, 063, 064 y 065 pendientes; 032 y 062 en
   conflicto documental; 004 con cotejo pendiente.
 
 ## Estado de D-03 --- Contrato de catálogo CSV/JSON (actualización 1.8, 31/12/2026)
@@ -232,8 +237,9 @@ inventario.
 **Actualización documental 1.7 (corrección de coherencia) y 1.8
 (alineación monetaria).** El usuario aprobó el 30 de diciembre de 2026
 las doce decisiones D-03.1 a D-03.12. El contrato consolidado está en
-`CONTRATO_CATALOGO_CSV_JSON.md` (documento 1.2; documento 1.3 desde el
-31/12/2026, esquema `catalog.v1`);
+`CONTRATO_CATALOGO_CSV_JSON.md` (documento 1.2; documento 1.3 desde la
+alineación monetaria del 31/12/2026 y documento 1.4 desde la coherencia
+D-30 del 31/12/2026, esquema `catalog.v1`);
 `PROPUESTA_CONTRATO_CATALOGO_CSV_JSON.md` se conserva intacta como
 antecedente. La política monetaria global A (D-36) alinea D-03.6 y el
 contrato en tratamiento ALIGN, sin excepción monetaria independiente.
@@ -285,10 +291,11 @@ contrato en tratamiento ALIGN, sin excepción monetaria independiente.
   ya no son pendientes: quedaron resueltas por la política A (D-36) el
   31/12/2026.
 - **Sin cambios:** D-01 (Sheets conserva la autoridad inicial), D-02
-  (integración con la tienda pendiente), D-05, D-19, D-20, D-25, D-27,
-  D-29 y D-30; R2 sigue como destino previsto no implementado; E4 no está
-  autorizada. No se modificó código, migraciones, configuración ni
-  `.gitignore`.
+  (integración con la tienda pendiente), D-05, D-19, D-20, D-25, D-27 y
+  D-29. D-30 quedó aprobada documentalmente el 31/12/2026 (ver estado
+  D-30), sin implementar la topología. R2 sigue como destino previsto no
+  implementado; E4 no está autorizada. No se modificó código, migraciones,
+  configuración ni `.gitignore`.
 
 ### Política monetaria global A (D-36, 31/12/2026)
 
@@ -320,6 +327,100 @@ de la política A; la sección 6.4 refleja la política vigente y conserva
 la trazabilidad de la propuesta anterior desplazada. No se modificó
 código, D1, API, UI, migraciones ni `.gitignore`; la implementación de
 `catalog.v1` sigue pendiente y no autorizada.
+
+## Estado de D-30 --- Topología de entornos y barreras de producción (actualización 1.9, 31/12/2026)
+
+**Decisión aprobada documentalmente el 31/12/2026; implementación y
+verificación en producción pendientes.** Se aprueba la Alternativa B:
+desarrollo y pruebas exclusivamente locales, una única instancia remota de
+producción, sin staging remoto, y separación estricta de configuraciones,
+credenciales, secretos, bases de datos y recursos por entorno. La ausencia
+de staging remoto se acepta como limitación consciente, compensada con
+controles previos obligatorios y evidencia verificable.
+
+- **Desarrollo y pruebas locales:** D1 independientes, datos ficticios
+  aislados, R2 local simulado sin acceso a recursos productivos, sin
+  secretos ni bindings productivos y sin posibilidad de modificar datos
+  reales. Pruebas con `crons: []` o equivalente explícito; cada entorno
+  sobrescribe explícitamente bindings, variables y triggers y no depende de
+  la herencia del nivel superior de Wrangler.
+- **Producción remota:** Worker y D1 productivos independientes; R2 solo si
+  D-19 se resuelve y existe autorización expresa; secretos exclusivos;
+  `ENVIRONMENT=production` explícito; dominio independiente de la tienda
+  pública, pendiente de decisión. No se habilitan datos reales hasta
+  cumplir seguridad y respaldo.
+- **Fallo cerrado:** configuración productiva explícita; `ENVIRONMENT=production`
+  obligatorio en despliegue; rechazo de operaciones productivas si falta,
+  está vacío o es incorrecto; `AUTH_ENCRYPTION_KEY` obligatoria como
+  secreto requerido de producción; prohibición absoluta de la clave local
+  fija o fallback equivalente; bindings, variables y secretos
+  independientes; validaciones en despliegue y ejecución; una configuración
+  incompleta no se degrada a desarrollo. Debe demostrarse que falla de
+  forma segura.
+- **Barrera frente a la tienda pública:** despliegues del CRM solo desde
+  `crm/worker/`, configuración Wrangler específica del CRM, credenciales de
+  mínimo privilegio y prohibición de aplicar accidentalmente el
+  `wrangler.jsonc` raíz. No se modifica ni despliega la tienda pública desde
+  esta topología.
+- **Dominio, frontend y API:** dominio pendiente; preferencia por frontend
+  y API bajo el mismo origen del CRM (`/api` encaminada al Worker). Cualquier
+  separación requiere propuesta específica de CORS, cookies, credenciales,
+  CSRF, dominios permitidos y exposición de endpoints. No se autoriza
+  registrar dominios, modificar DNS ni publicar rutas.
+- **Evidencia mínima bloqueante antes de exponer producción:** D-16
+  resuelto y D-18 cerrado en flujo operativo y acceso de emergencia, o
+  controles equivalentes aprobados expresamente; inventario de hostnames,
+  dominios, previews, `workers.dev` y versiones; pruebas negativas de acceso
+  alternativo; ausencia de bindings y secretos productivos en desarrollo y
+  pruebas; T2 definido, probado y con restauración aislada verificada;
+  procedimiento de migración documentado con respaldo, autorización y
+  registro; medición de cuotas, CPU y consumo con umbrales y alertas;
+  custodia, acceso, rotación y revocación de secretos; configuración
+  productiva explícita y fallo cerrado verificados; separación comprobada
+  del despliegue del CRM respecto de la tienda pública. La falta de
+  cualquiera impide considerar autorizada la exposición.
+- **Respaldos:** regla 080 —copias diarias, retención de 30 días, copia
+  semanal independiente, cifrado, acceso restringido, pruebas de
+  restauración aislada, RPO 24 h y RTO 8 h—. Time Travel gratuito de D1
+  (7 días) no sustituye T2. No se expondrá producción con datos reales hasta
+  que T2 esté definido, verificado y probado, salvo excepción expresa del
+  propietario. Cualquier pago, suscripción o contratación requiere
+  autorización previa; retención y eliminación sujetas a D-29.
+- **Cron:** solo en producción cuando su función esté aprobada; pruebas con
+  `crons: []` o equivalente explícito; sin herencia accidental. La
+  configuración actual `* * * * *` debe revisarse antes de cualquier
+  despliegue.
+- **Migraciones:** validación local, revisión de compatibilidad y riesgos,
+  respaldo previo, autorización expresa, ejecución controlada, registro de
+  versión/resultado/evidencia, verificación posterior y recuperación
+  documentada. No se ejecutan migraciones por esta decisión.
+- **Costos:** solo servicios y cuotas gratuitas; no se autoriza activar
+  planes Paid, contratar servicios o suscripciones, incorporar dependencias
+  pagas, habilitar facturación automática ni aceptar checkout sin
+  autorización. D-20 (Cuotas y servicios Cloudflare) sigue pendiente de
+  verificación. Si un requisito no puede cumplirse con coste cero, se
+  documenta y se solicita decisión sin reducir silenciosamente el requisito.
+- **Limitaciones de Alternativa B:** sin staging remoto no se valida
+  previamente configuración remota, DNS, Access, previews, bindings,
+  migraciones remotas ni límites y consumo real; la compatibilidad
+  local-producción debe verificarse explícitamente y los riesgos documentarse
+  antes de cada exposición o cambio relevante. No se autoriza crear staging
+  ni recursos adicionales.
+- **Dependencias que no se cierran:** D-05, D-16, D-18, D-19, D-20, D-25,
+  D-27 y D-29 conservan su estado. D-30 no cierra ninguna de ellas.
+- **Alcance:** exclusivamente arquitectónico y documental. No autoriza
+  modificar código o configuración, Wrangler o variables de entorno, crear o
+  modificar Workers, D1, R2, dominios o recursos Cloudflare, configurar
+  secretos o credenciales, migrar o modificar bases de datos, desplegar o
+  publicar servicios, cambiar la tienda pública o su PWA, implementar
+  importación/exportación de catálogo, ni iniciar E4, E5, D-05 u otra etapa
+  o decisión pendiente.
+
+La aprobación no implica topología implementada, producción habilitada,
+recursos creados, respaldos T2 disponibles, seguridad productiva verificada
+ni autorización para E4/E5 o D-05. El Plan Maestro local en
+`docs/plan-trabajo/` permanece ignorado por Git y fuera de esta
+consolidación.
 
 ## Estado de migraciones (verificación de solo lectura al 28/12/2026)
 
@@ -416,3 +517,19 @@ propuesta original ni decisiones comerciales ajenas; no ejecuta pruebas
 funcionales ni despliegues ni inicia etapas posteriores. D-01, D-02, D-05,
 D-19, D-20, D-25, D-27, D-29 y D-30 conservan su estado; E4/E5 no se
 autorizan.
+
+La actualización 1.9 del 31 de diciembre de 2026 registra la aprobación
+documental de D-30 (Alternativa B: desarrollo y pruebas locales y una única
+instancia remota de producción, sin staging remoto) y la integra en los
+documentos oficiales afectados (`README.md`, `REGISTRO_DE_DECISIONES.md`,
+`DOCUMENTO_MAESTRO_REGLAS.md`, `GUIA_PARA_OPENCODE.md`,
+`MATRIZ_DE_SEGURIDAD.md` y `CONTRATO_CATALOGO_CSV_JSON.md`, documento 1.4
+por coherencia de referencias). `MATRIZ_DE_PERMISOS.md` no se modifica
+porque D-30 no altera permisos y su única referencia es histórica de E2.
+Registra que la topología no está implementada ni verificada en producción,
+que no se crearon recursos ni respaldos T2 y que el Plan Maestro local en
+`docs/plan-trabajo/` permanece ignorado por Git y fuera de la consolidación.
+No modifica código, configuración, migraciones, D1, R2, recursos Cloudflare,
+secretos, cuentas, dominios ni tienda pública; no ejecuta pruebas
+funcionales, builds, despliegues ni inicia E4/E5 o D-05. D-19, D-20, D-25,
+D-27 y D-29 conservan su estado.

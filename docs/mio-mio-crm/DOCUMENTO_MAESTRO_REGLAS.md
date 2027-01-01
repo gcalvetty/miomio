@@ -1,6 +1,6 @@
 # Documento maestro de reglas --- MÍO MÍO CRM
 
-**Versión documental:** 1.8\
+**Versión documental:** 1.9\
 **Fecha de consolidación:** 25 de diciembre de 2026\
 **Última actualización:** 31 de diciembre de 2026\
 **Estado:** consolidación documental; no constituye evidencia de
@@ -21,8 +21,10 @@ declarar implementación; la 1.7 corrige la consolidación de D-03 para
 distinguir decisiones aprobadas, definiciones contractuales, propuestas
 técnicas pendientes e implementación pendiente; la 1.8 registra la
 política monetaria global A (D-36, 31/12/2026) y la alineación de D-03.6
-y `catalog.v1`, sin modificar el inventario de reglas ni declarar
-implementación técnica.
+y `catalog.v1`; la 1.9 registra la aprobación documental de D-30
+—Alternativa B: desarrollo y pruebas locales y producción remota única,
+sin staging remoto— y sus barreras de producción, sin modificar el
+inventario de reglas ni declarar implementación técnica.
 
 ## 1. Propósito y alcance
 
@@ -793,7 +795,8 @@ nuevos ni pruebas de importación.
   31/12/2026.
 - R2 sigue siendo destino previsto (D-19), no habilitado; la importación no
   descarga, copia ni elimina imágenes.
-- D-19, D-20, D-25, D-27, D-29 y D-30 no cambian; E4 y E5 no se autorizan.
+- D-19, D-20, D-25, D-27 y D-29 no cambian; D-30 fue aprobada
+  documentalmente el 31/12/2026 (sección 14). E4 y E5 no se autorizan.
 - La contradicción del Plan Maestro V1.4.1, sección 6.4 (unidad menor con
   moneda explícita) frente a D-03.6 para `catalog.v1` (entero BOB) quedó
   **resuelta el 31/12/2026** por la política monetaria global A (D-36):
@@ -831,3 +834,100 @@ reabre por inferencia.
 - **Sin implementación:** no se modifica código, D1, API, UI, migraciones,
   permisos, importación/exportación ni despliegues; no se ejecutan pruebas
   funcionales ni se inicia E4/E5.
+
+## 14. D-30 --- Topología de entornos y barreras de producción (31/12/2026)
+
+La versión documental 1.9 no modifica el inventario de reglas ni su
+recuento. Registra la aprobación documental de D-30 por el propietario el
+31 de diciembre de 2026 y la Alternativa B: desarrollo y pruebas
+exclusivamente locales, una única instancia remota de producción y ningún
+staging remoto. La ausencia de staging remoto se acepta como limitación
+consciente, compensada con controles previos obligatorios y evidencia
+verificable. La topología **no está implementada ni verificada en
+producción**.
+
+- **Ámbitos separados:** desarrollo y pruebas locales con D1
+  independientes, datos ficticios identificados, R2 local simulado sin
+  acceso implícito a recursos productivos, sin secretos ni bindings
+  productivos y sin posibilidad de modificar datos reales; producción
+  remota con Worker y D1 propios, R2 solo si D-19 se resuelve y existe
+  autorización expresa, secretos exclusivos, `ENVIRONMENT=production`
+  explícito y dominio independiente de la tienda pública (pendiente de
+  decisión). No se habilitan datos reales hasta cumplir seguridad y
+  respaldo.
+- **Herencia Wrangler y cron:** cada entorno sobrescribe explícitamente
+  bindings, variables y triggers y no depende de la configuración de nivel
+  superior. Pruebas con `crons: []` o equivalente explícito; cron solo en
+  producción cuando su función esté aprobada; la configuración actual
+  `* * * * *` debe revisarse antes de cualquier despliegue.
+- **Fallo cerrado:** configuración productiva explícita y verificable;
+  `ENVIRONMENT=production` obligatorio en despliegue; rechazo de
+  operaciones productivas si falta, está vacío o es incorrecto;
+  `AUTH_ENCRYPTION_KEY` obligatoria y declarada como secreto requerido de
+  producción; prohibición absoluta de la clave local fija o cualquier
+  fallback equivalente; bindings, variables y secretos independientes;
+  validaciones en despliegue y ejecución, sin asumir evento de arranque
+  tradicional; una configuración incompleta no se degrada silenciosamente
+  a desarrollo ni permite operaciones sensibles. Debe demostrarse que una
+  configuración incompleta falla de forma segura.
+- **Barrera frente a la tienda pública:** despliegues del CRM solo desde
+  `crm/worker/`, configuración Wrangler específica del CRM, credenciales y
+  tokens de mínimo privilegio, prohibición de aplicar accidentalmente el
+  `wrangler.jsonc` de la raíz de la tienda y separación de dominio, Worker,
+  recursos y credenciales. No se modifica ni despliega la tienda pública
+  desde esta topología.
+- **Dominio, frontend y API:** dominio definitivo pendiente; preferencia
+  por frontend y API bajo el mismo origen del CRM (`/api` hacia el Worker)
+  para simplificar CORS, cookies, CSRF y políticas de seguridad. Cualquier
+  separación requiere propuesta específica. No se autoriza registrar
+  dominios, modificar DNS ni publicar rutas.
+- **Evidencia mínima bloqueante antes de exponer producción:** (1) D-16
+  resuelto y D-18 cerrado en su flujo operativo y acceso de emergencia, o
+  controles equivalentes aprobados expresamente; (2) inventario completo
+  de hostnames, dominios, previews, `workers.dev` y versiones; (3) pruebas
+  negativas de acceso no autorizado por hostnames o mecanismos alternativos;
+  (4) ausencia de bindings y secretos productivos en desarrollo y pruebas;
+  (5) T2 definido, compatible con coste cero, probado y con restauración
+  aislada verificada; (6) procedimiento de migración con respaldo previo,
+  autorización y registro; (7) medición de cuotas, CPU y consumo con
+  umbrales y alertas; (8) custodia, acceso, rotación y revocación de
+  secretos; (9) configuración productiva explícita y fallo cerrado
+  verificados; (10) separación comprobada del despliegue del CRM respecto
+  de la configuración de la tienda pública. La falta de cualquiera impide
+  considerar autorizada la exposición.
+- **Respaldos, continuidad y migraciones:** se mantiene la regla 080
+  (copias diarias, retención 30 días, copia semanal independiente, cifrado,
+  acceso restringido, pruebas de restauración aislada, RPO 24 h y RTO 8 h,
+  conforme a las reglas 080/109 y D-21). Time Travel gratuito de D1
+  (7 días) no sustituye T2. No se expone producción con datos reales hasta
+  que T2 esté definido, verificado y probado, salvo excepción expresa del
+  propietario. Toda migración productiva requiere validación local, revisión
+  de compatibilidad y riesgos, respaldo previo, autorización expresa,
+  ejecución controlada, registro de versión/resultado/evidencia,
+  verificación posterior y recuperación documentada.
+- **Costos y límites:** solo servicios y cuotas gratuitas; no se autoriza
+  activar planes Paid, contratar servicios o suscripciones, incorporar
+  dependencias pagas, habilitar facturación automática ni aceptar checkout o
+  facturación sin autorización. Verificar condiciones vigentes de Cloudflare
+  antes de activar recursos. D-20 (Cuotas y servicios Cloudflare) permanece
+  pendiente de verificación. Si una exigencia de seguridad, respaldo o
+  continuidad no puede cumplirse con coste cero, se documenta la limitación
+  y se solicita decisión del propietario sin reducir silenciosamente el
+  requisito.
+- **Limitaciones de la Alternativa B:** sin staging remoto no se valida
+  previamente una réplica completa de configuración remota, DNS, Access,
+  previews, bindings, migraciones remotas ni límites y consumo real; la
+  compatibilidad local-producción debe verificarse explícitamente y los
+  riesgos documentarse antes de cada exposición o cambio relevante. Estas
+  limitaciones no autorizan crear staging ni recursos adicionales.
+- **Dependencias que no se cierran:** D-05, D-16, D-18, D-19, D-20, D-25,
+  D-27 y D-29 conservan su estado y se tramitan por separado.
+- **Alcance exclusivamente documental:** no autoriza modificar código o
+  configuración, Wrangler o variables de entorno, crear o modificar
+  Workers, D1, R2, dominios o recursos Cloudflare, configurar secretos o
+  credenciales, migrar o modificar bases de datos, desplegar o publicar
+  servicios, cambiar la tienda pública o su PWA, implementar
+  importación/exportación de catálogo ni iniciar E4, E5, D-05 u otra etapa
+  o decisión pendiente. E1 continúa sujeta a autorización específica. El
+  Plan Maestro local en `docs/plan-trabajo/` permanece ignorado por Git y
+  fuera de esta consolidación.
