@@ -1,13 +1,16 @@
 # Guía de trabajo para OpenCode --- MÍO MÍO CRM
 
-**Versión:** 1.7\
-**Última actualización:** 30 de diciembre de 2026\
+**Versión:** 1.8\
+**Última actualización:** 31 de diciembre de 2026\
 **Uso:** guía de operación futura. No autoriza ejecutar cambios por sí
 misma. La versión 1.6 registró la aprobación documental de D-03.1 a
 D-03.12 y remitió al contrato consolidado
 `CONTRATO_CATALOGO_CSV_JSON.md`; la versión 1.7 corrige la consolidación
 para distinguir decisiones aprobadas, definiciones contractuales,
-propuestas técnicas pendientes e implementación pendiente. La
+propuestas técnicas pendientes e implementación pendiente; la versión 1.8
+registra la política monetaria global A (D-36, 31/12/2026), alinea D-03.6
+y `catalog.v1` en tratamiento ALIGN y documenta la resolución de la
+contradicción con el Plan Maestro 6.4 sin cambio técnico. La
 implementación de importación/exportación sigue pendiente y no autorizada.
 
 ## 1. Contexto del proyecto
@@ -395,15 +398,29 @@ por estar bloqueadas por D-03, D-01 y D-02.
     028 y 063–065, los conflictos 032 y 062, y el cotejo pendiente de 004.
     No iniciar E4 sin autorización expresa.
 
-## D-03 --- Contrato de catálogo CSV/JSON (actualización 1.7, 30/12/2026)
+## D-03 --- Contrato de catálogo CSV/JSON (actualización 1.8, 31/12/2026)
 
 **Decisiones aprobadas documentalmente; contrato definido documentalmente;
 implementación no autorizada.** El usuario aprobó el 30/12/2026 las
 decisiones D-03.1 a D-03.12 consolidadas en
-`CONTRATO_CATALOGO_CSV_JSON.md` (documento 1.2, `catalog.v1`). La
-propuesta `PROPUESTA_CONTRATO_CATALOGO_CSV_JSON.md` se conserva como
-antecedente. La sección E3 anterior refleja el estado histórico del
-29/12/2026, cuando D-03 estaba pendiente.
+`CONTRATO_CATALOGO_CSV_JSON.md` (documento 1.3 desde el 31/12/2026,
+`catalog.v1`). La propuesta `PROPUESTA_CONTRATO_CATALOGO_CSV_JSON.md` se
+conserva como antecedente. La sección E3 anterior refleja el estado
+histórico del 29/12/2026, cuando D-03 estaba pendiente.
+
+**Política monetaria global A (D-36, 31/12/2026):** autoridad vigente.
+Importes enteros BOB sin centavos; alcance solo BOB, sin multimoneda ni
+conversión automática. Confirmaciones: (1) precios/costos fraccionarios se
+rechazan y envían a revisión sin redondeo automático; (2) precios y costos
+del negocio en enteros BOB, con separación precio/costo; (3) anticipo de
+reserva del 60 % redondeado hacia arriba al siguiente boliviano entero,
+equivalente a `Math.ceil(total * 60 / 100)`, vigencia 24 horas; (4)
+cupones/descuentos/premios fijos en enteros BOB y porcentuales futuros
+sujetos a decisión independiente; (5) solo BOB sin multimoneda ni
+conversión; (6) `catalog.v1` rechaza o revisa importes ambiguos,
+fraccionarios o con moneda no identificada sin convertir, redondear ni
+asumir BOB. `catalog.v1` queda en tratamiento ALIGN y D-03.6 alineada; la
+contradicción con el Plan Maestro 6.4 quedó resuelta documentalmente.
 
 ### Alcance aprobado (resumen)
 
@@ -424,11 +441,13 @@ antecedente. La sección E3 anterior refleja el estado histórico del
     consistencia; al menos una variante; tallas D1 para ropa y texto libre
     para peluches; `0-3M`→`0-3`, `3-6M`→`3-6`; `6-12M` y `1` no admitidas
     sin cambio separado.
--   Precios y costos para `catalog.v1`: enteros en BOB; sin redondeo ni
-    conversión automática; no asumir BOB si la moneda de origen no está
-    identificada; no inferir costo desde el precio; decimales, coma,
-    símbolos o moneda no identificada/distinta → cuarentena. Contradicción
-    con Plan Maestro 6.4 pendiente de resolución superior.
+-   Precios y costos para `catalog.v1` (ALIGN a política A, D-03.6/D-36):
+    enteros en BOB; sin redondeo ni conversión automática; no asumir BOB
+    si la moneda de origen no está identificada; no inferir costo desde el
+    precio; ambiguos, fraccionarios, decimales, coma, símbolos o moneda no
+    identificada/distinta → rechazo o revisión conservando valor original.
+    Contradicción con Plan Maestro 6.4 resuelta el 31/12/2026 a favor de
+    la política A, con trazabilidad de la propuesta anterior.
 -   Inventario: la importación no modifica `stock_qty` ni
     `inventory_movements`; la observación de stock de origen no es stock
     vendible; `stock_mirror` no existe.
@@ -499,9 +518,11 @@ antecedente. La sección E3 anterior refleja el estado histórico del
     `activo`; protocolo de URL; estrategia concreta de actualización;
     parámetros técnicos propuestos; asignación de permisos a roles; doble
     control para precios/costos/archivado; extensión de esquema para campos
-    sin destino; unidad menor/política monetaria global; nuevos
-    `source_system`; retención de staging/reportes (D-29).
+    sin destino; nuevos `source_system`; retención de staging/reportes
+    (D-29). La unidad menor y la política monetaria global ya no son
+    pendientes: quedaron resueltas por la política A (D-36) el 31/12/2026.
 -   D-01, D-02, D-05, D-19, D-20, D-25, D-27, D-29 y D-30 conservan su
-    estado. La contradicción con Plan Maestro 6.4 se documenta en el
-    contrato sin modificar el Plan Maestro ni declarar resuelta la política
-    monetaria global.
+    estado. La contradicción con Plan Maestro 6.4 quedó resuelta
+    documentalmente por la política A (D-36); la sección 6.4 del Plan
+    refleja la política vigente y conserva trazabilidad de la propuesta
+    anterior desplazada, sin cambio técnico.

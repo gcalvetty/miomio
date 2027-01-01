@@ -1,7 +1,7 @@
 # Paquete documental MÍO MÍO CRM
 
-**Versión documental:** 1.7\
-**Última actualización:** 30 de diciembre de 2026\
+**Versión documental:** 1.8\
+**Última actualización:** 31 de diciembre de 2026\
 **Estado:** documentación reconstruida y conciliada con la evidencia
 disponible. No representa auditoría independiente ni autorización de
 despliegue. La versión 1.4 incorporó el estado y la evidencia de E2
@@ -10,8 +10,11 @@ despliegue. La versión 1.4 incorporó el estado y la evidencia de E2
 la aprobación documental de D-03.1 a D-03.12 y el contrato consolidado
 `CONTRATO_CATALOGO_CSV_JSON.md`; la 1.7 corrige la consolidación para
 distinguir decisiones aprobadas, definiciones contractuales, propuestas
-técnicas pendientes e implementación pendiente. La implementación de
-importación y exportación CSV/JSON sigue pendiente.
+técnicas pendientes e implementación pendiente; la 1.8 registra la
+política monetaria global A (D-36, 31/12/2026), alinea D-03.6 y
+`catalog.v1` en tratamiento ALIGN y resuelve documentalmente la
+contradicción con el Plan Maestro 6.4, sin cambios técnicos. La
+implementación de importación y exportación CSV/JSON sigue pendiente.
 
 ## Artefactos
 
@@ -224,14 +227,16 @@ inventario.
   D-18, D-29 y D-30; reglas 028, 063, 064 y 065 pendientes; 032 y 062 en
   conflicto documental; 004 con cotejo pendiente.
 
-## Estado de D-03 --- Contrato de catálogo CSV/JSON (30/12/2026)
+## Estado de D-03 --- Contrato de catálogo CSV/JSON (actualización 1.8, 31/12/2026)
 
-**Actualización documental 1.7 (corrección de coherencia).** El usuario
-aprobó el 30 de diciembre de 2026 las doce decisiones D-03.1 a D-03.12.
-El contrato consolidado está en `CONTRATO_CATALOGO_CSV_JSON.md`
-(documento 1.2, esquema `catalog.v1`);
+**Actualización documental 1.7 (corrección de coherencia) y 1.8
+(alineación monetaria).** El usuario aprobó el 30 de diciembre de 2026
+las doce decisiones D-03.1 a D-03.12. El contrato consolidado está en
+`CONTRATO_CATALOGO_CSV_JSON.md` (documento 1.2; documento 1.3 desde el
+31/12/2026, esquema `catalog.v1`);
 `PROPUESTA_CONTRATO_CATALOGO_CSV_JSON.md` se conserva intacta como
-antecedente.
+antecedente. La política monetaria global A (D-36) alinea D-03.6 y el
+contrato en tratamiento ALIGN, sin excepción monetaria independiente.
 
 - **Aprobado documentalmente:** campos mínimos del origen `id`, `nombre`,
   `categoria`, `precio`, `activo`; IDs internos D1 como identidad
@@ -239,8 +244,9 @@ antecedente.
   `id`/`submission_id`; categorías de origen y comerciales diferenciadas
   sin mapeo automático; CSV con una fila por variante y agrupación bajo
   producto mediante identificadores externos verificados y reglas de
-  consistencia; precios y costos enteros en BOB para `catalog.v1` sin
-  redondeo, conversión ni inferencia de costo; importación sin tocar
+  consistencia; precios y costos enteros en BOB para `catalog.v1` (ALIGN
+  a la política monetaria global A, D-03.6/D-36), sin redondeo,
+  conversión, centavos ni inferencia de costo; importación sin tocar
   inventario; `url_imagen` como referencia externa sin descarga, copia ni
   eliminación automática; campos sin destino conservados en
   reporte/staging; clasificación de registros, duplicados y conflictos;
@@ -274,13 +280,46 @@ antecedente.
   reglas de campo; correspondencia de `activo`; protocolo de URL;
   estrategia concreta de actualización; asignación de permisos a roles;
   doble control para precios/costos/archivado; extensión de esquema para
-  campos sin destino; unidad menor y política monetaria global; nuevos
-  `source_system`; retención de staging/reportes (D-29).
+  campos sin destino; nuevos `source_system`; retención de
+  staging/reportes (D-29). La unidad menor y la política monetaria global
+  ya no son pendientes: quedaron resueltas por la política A (D-36) el
+  31/12/2026.
 - **Sin cambios:** D-01 (Sheets conserva la autoridad inicial), D-02
   (integración con la tienda pendiente), D-05, D-19, D-20, D-25, D-27,
   D-29 y D-30; R2 sigue como destino previsto no implementado; E4 no está
   autorizada. No se modificó código, migraciones, configuración ni
   `.gitignore`.
+
+### Política monetaria global A (D-36, 31/12/2026)
+
+Autoridad vigente aprobada por el propietario el 31/12/2026: MÍO MÍO CRM
+usa importes enteros en BOB, sin centavos en el modelo monetario, con
+alcance monetario actual solo BOB y sin multimoneda ni conversión
+automática. Seis confirmaciones comerciales aprobadas:
+
+1. Los precios y costos fraccionarios se rechazan y se envían a revisión,
+   sin redondeo automático.
+2. Los precios y costos del negocio se expresan en enteros BOB, separando
+   precio y costo y sin inferir el costo desde el precio.
+3. El anticipo de reserva del 60 % se redondea hacia arriba al siguiente
+   boliviano entero, equivalente a `Math.ceil(total * 60 / 100)`, con
+   vigencia de 24 horas.
+4. Los cupones, descuentos y premios fijos se expresan en enteros BOB; los
+   descuentos porcentuales futuros requieren decisión independiente.
+5. El alcance monetario actual es solo BOB, sin multimoneda ni conversión
+   automática.
+6. Los archivos `catalog.v1` con importes ambiguos, fraccionarios o moneda
+   no identificada se rechazan o revisan sin convertir ni redondear
+   automáticamente y sin asumir BOB si la moneda de origen no está
+   identificada.
+
+`catalog.v1` queda en tratamiento ALIGN sin excepción monetaria
+independiente. La contradicción con el Plan Maestro V1.4.1, sección 6.4
+(unidad menor con moneda explícita) quedó resuelta documentalmente a favor
+de la política A; la sección 6.4 refleja la política vigente y conserva
+la trazabilidad de la propuesta anterior desplazada. No se modificó
+código, D1, API, UI, migraciones ni `.gitignore`; la implementación de
+`catalog.v1` sigue pendiente y no autorizada.
 
 ## Estado de migraciones (verificación de solo lectura al 28/12/2026)
 
@@ -360,3 +399,20 @@ técnicas pendientes e implementación pendiente, sin modificar código,
 migraciones, configuración, `.gitignore`, la propuesta original ni
 ejecutar operaciones Git. D-01, D-02, D-05, D-19, D-20, D-25, D-27, D-29
 y D-30 conservan su estado; E4/E5 no se autorizan.
+
+La actualización 1.8 del 31 de diciembre de 2026 registra la política
+monetaria global A (D-36) aprobada por el propietario, alinea D-03.6 y
+`catalog.v1` en tratamiento ALIGN y resuelve documentalmente la
+contradicción con el Plan Maestro 6.4 conservando trazabilidad de la
+propuesta anterior. Modifica cinco documentos oficiales (`README.md`,
+`REGISTRO_DE_DECISIONES.md`, `DOCUMENTO_MAESTRO_REGLAS.md`,
+`GUIA_PARA_OPENCODE.md` y `CONTRATO_CATALOGO_CSV_JSON.md`, documento 1.3);
+`MATRIZ_DE_PERMISOS.md` y `MATRIZ_DE_SEGURIDAD.md` no contienen
+referencias monetarias que requieran cambio y se preservan. Actualiza
+localmente el Plan Maestro V1.4.1 (sección 6.4) en `docs/plan-trabajo/`,
+ruta ignorada por Git; no la versiona ni fuerza su inclusión. No modifica
+código, D1, API, UI, migraciones, configuración, `.gitignore`, la
+propuesta original ni decisiones comerciales ajenas; no ejecuta pruebas
+funcionales ni despliegues ni inicia etapas posteriores. D-01, D-02, D-05,
+D-19, D-20, D-25, D-27, D-29 y D-30 conservan su estado; E4/E5 no se
+autorizan.
