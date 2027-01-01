@@ -1,6 +1,6 @@
 # Documento maestro de reglas --- MÍO MÍO CRM
 
-**Versión documental:** 1.9\
+**Versión documental:** 1.10\
 **Fecha de consolidación:** 25 de diciembre de 2026\
 **Última actualización:** 31 de diciembre de 2026\
 **Estado:** consolidación documental; no constituye evidencia de
@@ -24,7 +24,11 @@ política monetaria global A (D-36, 31/12/2026) y la alineación de D-03.6
 y `catalog.v1`; la 1.9 registra la aprobación documental de D-30
 —Alternativa B: desarrollo y pruebas locales y producción remota única,
 sin staging remoto— y sus barreras de producción, sin modificar el
-inventario de reglas ni declarar implementación técnica.
+inventario de reglas ni declarar implementación técnica; la 1.10 consolida
+la Fase 1.2 (sección 15): D-05 Alternativa C aceptada, política de cambios
+sensibles y doble control, política conceptual de exportación, D-18, D-16 y
+controles de auditoría D-29, sin modificar el inventario de reglas ni
+implementar funcionalidad.
 
 ## 1. Propósito y alcance
 
@@ -638,6 +642,13 @@ El detalle de permisos, implementación técnica y evidencia consta en
     evaluación y aprobación.
 -   No contratar servicios, suscripciones ni asumir costos sin
     autorización expresa.
+-   Consolidación F1.2 (detalle en la sección 15): autoridad técnica y
+    comercial separadas (D-18); los cambios sensibles de catálogo requieren
+    aprobación previa del propietario y doble control con aprobador y
+    ejecutor usuarios distintos; la exportación de catálogo se rige por la
+    política conceptual aprobada; la auditoría es append-only sin
+    eliminación automática por antigüedad mientras no exista política de
+    conservación aprobada (D-29).
 
 ## 6. Arquitectura objetivo y límites
 
@@ -775,10 +786,13 @@ nuevos ni pruebas de importación.
   declara a D1 fuente de verdad ni se ejecuta corte (D-25).
 - D-02: la propagación a la tienda sigue pendiente; no se declara
   integración implementada ni se modifica la tienda pública/PWA.
-- D-05: sigue parcialmente resuelta; los permisos `catalog.import`,
-  `catalog.import.review`, `catalog.import.approve` y `catalog.export`
-  quedan aprobados por D-03.12, con asignación de roles pendiente y sin
-  implementación en RBAC.
+- D-05: Alternativa C aceptada en F1.2 (sección 15): RBAC fijo extensible
+  por fases; los permisos `catalog.import`, `catalog.import.review`,
+  `catalog.import.approve` y `catalog.export` quedan aprobados por D-03.12
+  como códigos, con asignación de roles pendiente para los tres primeros y
+  política conceptual aprobada de exportación (`catalog.export` para
+  `owner`), sin implementación en RBAC y con la matriz de
+  F1.2-CATALOG-RBAC-04 como propuesta no aprobada.
 - Pendientes de verificación: estructura y contenido real de Sheets, Apps
   Script y Drive; estabilidad de `id` y persistencia de `submission_id`;
   URLs reales de imagen; volumen real; cuotas Cloudflare/D1 (D-20) para
@@ -787,16 +801,21 @@ nuevos ni pruebas de importación.
 - Pendientes de decisión/definición: tabla de correspondencia de
   categorías; tallas `6-12M`/`1`; nombres canónicos y reglas de campo;
   correspondencia de `activo`; protocolo de URL; estrategia concreta de
-  actualización; parámetros técnicos propuestos; asignación de permisos a
-  roles; doble control para precios/costos/archivado; extensión de esquema
-  para campos sin destino; nuevos `source_system`; retención de
-  staging/reportes (D-29). La unidad menor y la política monetaria global
-  ya no son pendientes: quedaron resueltas por la política A (D-36) el
-  31/12/2026.
+  actualización; parámetros técnicos propuestos; asignación de
+  `catalog.import`, `catalog.import.review` y `catalog.import.approve` a
+  roles; extensión de esquema para campos sin destino; nuevos
+  `source_system`; retención de staging/reportes (D-29). La unidad menor y
+  la política monetaria global ya no son pendientes: quedaron resueltas
+  por la política A (D-36) el 31/12/2026. El doble control y la política
+  de cambios sensibles quedaron aprobados en F1.2 (sección 15); la
+  política conceptual de exportación aprobada asigna `catalog.export` a
+  `owner`.
 - R2 sigue siendo destino previsto (D-19), no habilitado; la importación no
   descarga, copia ni elimina imágenes.
-- D-19, D-20, D-25, D-27 y D-29 no cambian; D-30 fue aprobada
-  documentalmente el 31/12/2026 (sección 14). E4 y E5 no se autorizan.
+- D-19, D-20, D-25 y D-27 no cambian; D-29 conserva su estado parcial con
+  los controles de auditoría consolidados en F1.2 (sección 15); D-30 fue
+  aprobada documentalmente el 31/12/2026 (sección 14). E4 y E5 no se
+  autorizan.
 - La contradicción del Plan Maestro V1.4.1, sección 6.4 (unidad menor con
   moneda explícita) frente a D-03.6 para `catalog.v1` (entero BOB) quedó
   **resuelta el 31/12/2026** por la política monetaria global A (D-36):
@@ -920,8 +939,10 @@ producción**.
   compatibilidad local-producción debe verificarse explícitamente y los
   riesgos documentarse antes de cada exposición o cambio relevante. Estas
   limitaciones no autorizan crear staging ni recursos adicionales.
-- **Dependencias que no se cierran:** D-05, D-16, D-18, D-19, D-20, D-25,
-  D-27 y D-29 conservan su estado y se tramitan por separado.
+- **Dependencias que no se cierran:** D-19, D-20, D-25 y D-27 conservan su
+  estado y se tramitan por separado. D-05: Alternativa C aceptada en F1.2
+  (sección 15); D-16, D-18 y D-29 conservan su estado parcial con la
+  consolidación F1.2.
 - **Alcance exclusivamente documental:** no autoriza modificar código o
   configuración, Wrangler o variables de entorno, crear o modificar
   Workers, D1, R2, dominios o recursos Cloudflare, configurar secretos o
@@ -931,3 +952,124 @@ producción**.
   o decisión pendiente. E1 continúa sujeta a autorización específica. El
   Plan Maestro local en `docs/plan-trabajo/` permanece ignorado por Git y
   fuera de esta consolidación.
+
+## 15. Consolidación F1.2 --- RBAC, cambios sensibles y seguridad (31/12/2026)
+
+La versión documental 1.10 no modifica el inventario de reglas ni su
+recuento. Consolida las decisiones del propietario adoptadas durante la
+Fase 1.2. Su alcance es exclusivamente documental y no implementa
+permisos, endpoints, migraciones ni controles; no modifica D-03, D-30 ni
+otras decisiones aprobadas y no inicia E4/E5.
+
+### 15.1 D-05 --- Alternativa C aceptada
+
+El propietario aceptó la Alternativa C: **RBAC fijo y extensible por
+fases**. Se mantienen los roles fijos actuales; se corrigen primero las
+brechas y contradicciones existentes; los permisos granulares por acción y
+objeto se incorporan de forma progresiva; el alcance por objeto, sucursal
+u otras dimensiones se añade solo cuando exista una necesidad de negocio
+definida; la administración configurable de roles se evalúa únicamente en
+una fase posterior, si la operación lo justifica. No se implementa ahora un
+sistema RBAC configurable completo. Esta aceptación no aprueba matrices ni
+asignaciones de permisos concretas; en particular, la matriz de
+F1.2-CATALOG-RBAC-04 conserva su naturaleza de propuesta no aprobada.
+
+### 15.2 Permisos de catálogo (D-03.12)
+
+Los cuatro códigos `catalog.import`, `catalog.import.review`,
+`catalog.import.approve` y `catalog.export` siguen aprobados como códigos.
+Se conserva la separación preparar / revisar / aprobar / ejecutar /
+exportar: preparar no equivale a aprobar; aprobar no equivale a ejecutar;
+la ejecución respeta los permisos de escritura correspondientes y los
+controles de D-03. La asignación concreta de `catalog.import`,
+`catalog.import.review` y `catalog.import.approve` a `owner`, `superadmin`,
+`admin_general` y `sales_staff` queda pendiente de aprobación expresa. La
+única asignación con aprobación expresa es la política conceptual de
+exportación (sección 15.5). Implementación en RBAC pendiente.
+
+### 15.3 Política de cambios sensibles en catálogo (aprobada)
+
+- Los cambios ordinarios se ejecutan mediante `products.write`.
+- Los cambios sensibles requieren aprobación previa del propietario.
+- La aprobación y la ejecución quedan registradas por separado.
+- Sin aprobación disponible, el cambio no se ejecuta.
+- El inventario mantiene su circuito independiente mediante
+  `inventory.write`; la política no se amplía a operaciones de inventario.
+
+Se consideran sensibles, como mínimo: precio de venta, costo, estados
+comerciales de productos y variantes, stock mínimo y parámetros comerciales
+equivalentes, y creación de productos o variantes con sus precios y
+costos. La política rige los cambios sensibles manuales; las actualizaciones
+sensibles importadas conservan además la aprobación previa y los controles
+de D-03.10 y D-03.12. Implementación pendiente y no autorizada.
+
+### 15.4 Doble control (aprobado)
+
+Quien aprueba no puede ejecutar su propia aprobación; el aprobador y el
+ejecutor deben ser usuarios distintos; las cuentas son individuales; se
+registra solicitud, aprobación, ejecución, identidad, fecha, hora y
+motivo; sin un segundo usuario disponible la operación queda pendiente; no
+hay excepciones automáticas ni aprobaciones retroactivas. No se exige que
+solicitante, aprobador y ejecutor sean siempre tres personas diferentes.
+Implementación pendiente.
+
+### 15.5 Exportación de catálogo (política conceptual aprobada)
+
+- `owner` puede exportar mediante `catalog.export`.
+- `superadmin`, `admin_general` y `sales_staff` no tienen permiso por
+  defecto.
+- Toda exportación debe quedar registrada en auditoría.
+- La exportación no modifica Google Sheets, la tienda pública ni el
+  catálogo.
+- Se excluyen secretos, datos internos y registros de demostración.
+- Se neutralizan fórmulas CSV para evitar ejecución no deseada al abrir
+  los archivos.
+
+La implementación de exportación no está autorizada por esta decisión
+documental.
+
+### 15.6 D-18 --- Continuidad y emergencia
+
+El propietario aprobó la separación entre autoridad técnica y autoridad
+comercial: el `superadmin` mantiene la autoridad técnica y de recuperación,
+que no concede aprobación comercial; `admin_general` no recibe facultades
+comerciales de aprobación por defecto; si el propietario no está
+disponible, las aprobaciones comerciales quedan pendientes; una suplencia
+comercial requiere designación expresa del propietario con identidad
+individual, alcance y vigencia definidos; la recuperación técnica no es vía
+alternativa de aprobación comercial. El flujo operativo y el acceso de
+emergencia de D-18 siguen pendientes.
+
+### 15.7 D-16 --- Autenticación (recomendación técnica)
+
+Criterio técnico recomendado, no aprobación formal de proveedor: mantener
+la autenticación interna implementada en E2 para cuentas administrativas;
+no introducir ahora un proveedor externo de identidad administrativa; no
+rehacer MFA, sesiones, recuperación ni controles ya implementados;
+mantener el acceso de clientes separado del acceso del personal; el
+proveedor real de envío de WhatsApp OTP para clientes sigue sujeto a
+evaluación específica de coste, privacidad, disponibilidad y condiciones
+de uso. No se contrata ni integra ningún proveedor; D-16 sigue pendiente en
+lo formal.
+
+### 15.8 D-29 --- Retención y revisión de auditorías
+
+Controles consolidados: los registros de auditoría son append-only; no se
+permite modificación ni eliminación ordinaria; el acceso está restringido
+mediante permisos autorizados; las consultas sensibles deben quedar
+trazadas; no se habilita eliminación automática por antigüedad mientras no
+exista una política de conservación aprobada; el plazo definitivo y la
+disposición documental quedan sujetos a revisión jurídica y de privacidad;
+no se inventa un plazo de 12 meses ni se declara conservación indefinida;
+la regla 080 de respaldos permanece separada de la política de retención
+de auditorías. D-29 no queda cerrada en sus aspectos jurídicos y de
+privacidad.
+
+### 15.9 Límites
+
+Esta consolidación no autoriza implementar funcionalidades, modificar
+código, Worker, frontend, backend ni migraciones, ni tocar D1, R2,
+Cloudflare, dominios, secretos, cuentas o proveedores. No inicia E4, E5 ni
+etapas posteriores y no modifica la tienda pública ni Intelligence Lab. El
+Plan Maestro local en `docs/plan-trabajo/` permanece ignorado por Git y
+fuera de esta consolidación.

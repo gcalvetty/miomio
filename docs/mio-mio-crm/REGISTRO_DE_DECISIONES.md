@@ -1,11 +1,22 @@
 # Registro de decisiones --- MÍO MÍO CRM
 
-**Versión:** 1.9\
+**Versión:** 1.10\
 **Última actualización:** 31 de diciembre de 2026\
 **Base:** decisiones recuperadas del historial y Plan Maestro V1.4.1.\
 **Regla:** una decisión antigua pendiente puede quedar resuelta por una
 aprobación posterior demostrable; no se reescribe la historia del
 documento anterior.\
+**Actualización 1.10:** consolida las decisiones de la Fase 1.2 en la
+sección 13: D-05 Alternativa C aceptada (RBAC fijo extensible por fases);
+separación funcional de los permisos de catálogo D-03.12 con asignación de
+roles pendiente y matriz propuesta no aprobada; política aprobada de
+cambios sensibles en catálogo; doble control aprobado por identidad de
+usuario; separación de autoridad técnica y comercial en D-18; política
+conceptual aprobada de exportación (`catalog.export` para `owner`, sin
+permiso por defecto para los demás); recomendación técnica de D-16 y
+controles de auditoría de D-29. Actualiza las referencias desactualizadas
+de D-05, D-16, D-18, D-29 y D-03.12. Sin implementación ni cambios de
+código.\
 **Actualización 1.9:** registra la aprobación formal de D-30 — Topología de
 entornos y barreras de producción (sección 12), Alternativa B: desarrollo
 y pruebas locales y una única instancia remota de producción, sin staging
@@ -45,8 +56,10 @@ y exportación sigue pendiente.
   D-04              Flujo manual de pedidos         Parcialmente      Canal y límites definidos; completar
                     WhatsApp                        resuelta          flujo y estados.
 
-  D-05              Roles y permisos                Parcialmente      Roles principales definidos; matriz
-                                                    resuelta          granular por acción/objeto pendiente.
+  D-05              Roles y permisos                Aceptada          Alternativa C aceptada (F1.2): RBAC
+                                                    (Alternativa C)   fijo extensible por fases; permisos
+                                                                      granulares progresivos y alcance por
+                                                                      objeto pendientes de definición.
 
   D-06              Estados y transiciones de       Pendiente         Completar catálogo de estados y
                     pedidos                                           transiciones permitidas.
@@ -84,14 +97,19 @@ y exportación sigue pendiente.
                                                                       por completar.
 
   D-16              Proveedor de identidad o auth   Pendiente         No seleccionar ni contratar proveedor
-                    propia                                            sin evaluación y autorización.
+                    propia                                            sin evaluación y autorización. F1.2
+                                                                      recomienda mantener la autenticación
+                                                                      interna de E2 y no introducir ahora
+                                                                      proveedor externo administrativo.
 
   D-17              MFA administrativa              Resuelta como     TOTP y códigos de recuperación aprobados
                                                     política          en regla 069; configuración y pruebas
                                                                       pendientes.
 
-  D-18              Recuperación del administrador  Parcialmente      Política aprobada; flujo operativo y
-                                                    resuelta          pruebas pendientes.
+  D-18              Recuperación del administrador  Parcialmente      F1.2: autoridad técnica y comercial
+                                                    resuelta          separadas (superadmin no aprueba);
+                                                                      flujo operativo y acceso de
+                                                                      emergencia pendientes.
 
   D-19              Almacenamiento de imágenes      Parcialmente      R2 es destino previsto; habilitación,
                                                     resuelta          cuotas, privacidad y migración
@@ -131,9 +149,11 @@ y exportación sigue pendiente.
                                                                       análisis/preparación; E1 y siguientes
                                                                       requieren autorización específica.
 
-  D-29              Privacidad/retención/revisión   Parcialmente      Principios y reglas aprobados; plazos
-                    jurídica                        resuelta          por categoría y revisión jurídica
-                                                                      pendientes.
+  D-29              Privacidad/retención/revisión   Parcialmente      F1.2 consolida controles de auditoría
+                    jurídica                        resuelta          (append-only, sin eliminación
+                                                                      automática por antigüedad); plazos
+                                                                      definitivos sujetos a revisión
+                                                                      jurídica y de privacidad.
 
   D-30              Topología de entornos y         Aprobada          Alternativa B aprobada
                     barreras de producción          documentalmente   documentalmente el 31/12/2026:
@@ -229,6 +249,13 @@ y exportación sigue pendiente.
     D-03.1 a D-03.12 en `CONTRATO_CATALOGO_CSV_JSON.md` y actualizar la
     documentación oficial. Sin cambios de código, migraciones, conexiones
     externas, datos comerciales, Git ni despliegue.
+-   Consolidación documental F1.2 (31 de diciembre de 2026): autorización
+    específica del propietario para consolidar en los documentos oficiales
+    existentes las decisiones RBAC y de seguridad de la Fase 1.2 y
+    registrar los cambios con commit, push y merge en las ramas
+    correspondientes. Sin implementación de funcionalidades, cambios de
+    código, migraciones, pruebas que alteren datos, D1, R2, Cloudflare,
+    dominios, secretos, cuentas ni proveedores; sin inicio de E4/E5.
 -   La aprobación delegada de reglas técnicas no autoriza gastos,
     contratos, cambios comerciales, migraciones, Git ni producción.
 
@@ -361,13 +388,13 @@ lectura al 28 de diciembre de 2026):**
     autenticación de pago, dependencias con facturación, credenciales
     reales, despliegue ni cambios en producción.
 -   Decisiones: E2 no crea nuevas decisiones comerciales. Mantiene
-    vigentes D-16 (proveedor de identidad pendiente), D-17 (MFA TOTP y
-    códigos de recuperación aprobados), D-18 (recuperación parcial; flujo
-    operativo/acceso de emergencia pendiente), D-29 (retención/revisión
-    jurídica pendiente) y D-30 (topología de entornos, entonces pendiente;
-    aprobada posteriormente el 31/12/2026, sección 12) y D-05 (permisos
-    granulares parcialmente resueltos). No se resolvió ningún pendiente por
-    inferencia.
+    vigentes D-17 (MFA TOTP y códigos de recuperación aprobados) y D-30
+    (topología de entornos, entonces pendiente; aprobada posteriormente el
+    31/12/2026, sección 12). D-16, D-18 y D-29 conservan su estado parcial
+    con la consolidación F1.2 (sección 13: D-16 recomendación técnica,
+    D-18 autoridad técnica y comercial separadas, D-29 controles de
+    auditoría consolidados); D-05 cuenta con la Alternativa C aceptada en
+    F1.2 (sección 13.1). No se resolvió ningún pendiente por inferencia.
 -   Diseño técnico implementado: TOTP RFC 6238 y códigos de recuperación
     propios con Web Crypto; secreto TOTP cifrado con AES-256-GCM y
     `AUTH_ENCRYPTION_KEY` (sin respaldo en producción); desafío MFA de
@@ -431,10 +458,12 @@ lectura al 28 de diciembre de 2026):**
     `stock_qty`/`product_id`; validación de URL de imagen; auditoría
     antes/después en altas y modificaciones; edición de variante en UI
     según `products.write`. Sin cambios de esquema ni migración nueva.
--   Decisiones y pendientes vigentes: D-05 (permisos granulares), D-16,
-    D-18 y D-29; D-30 quedó aprobada posteriormente el 31/12/2026 (sección
-    12); reglas 028 y 063–065 pendientes; 032 y 062 en conflicto documental;
-    004 con cotejo pendiente. No se resolvió ningún pendiente por inferencia.
+-   Decisiones y pendientes vigentes: D-16, D-18 y D-29 conservan su estado
+    parcial con la consolidación F1.2 (sección 13); D-05 cuenta con la
+    Alternativa C aceptada en F1.2 (sección 13.1); D-30 quedó aprobada
+    posteriormente el 31/12/2026 (sección 12); reglas 028 y 063–065
+    pendientes; 032 y 062 en conflicto documental; 004 con cotejo
+    pendiente. No se resolvió ningún pendiente por inferencia.
 -   Migraciones: E3 no agrega migración; se mantiene `0001`–`0007`. Las
     pruebas solo aplicaron migraciones en D1 temporales aisladas; no se
     modificaron la D1 persistente de desarrollo (`0001`–`0006`) ni la de
@@ -476,7 +505,7 @@ definiciones pendientes se marcan como tales.
 | D-03.9 | Campos sin destino y fechas | Aprobada; correspondencia de `activo` pendiente | `activo` permanece entre los campos mínimos del origen; su correspondencia exacta con el estado interno del CRM está pendiente de definición (no se presenta `true`→`active`/`false`→`archived` como aprobado); `variant_active` es propuesta técnica; `subcategoria`, `temporada`, `destacado`, `es_novedad`, `fecha_ingreso` y `fecha_publicacion` se conservan en reporte/staging como columnas de origen no aplicadas, sin descartarse; extensión de esquema requiere decisión separada; `moneda` se rige por D-03.6; `source_updated_at` es propuesta técnica opcional y sin él no hay actualización automática; no confundir fechas con `created_at`/`updated_at`. |
 | D-03.10 | Duplicados, conflictos y actualizaciones | Aprobada; estrategia concreta pendiente | Clasificación de registros y de duplicados/conflictos; vista previa de datos actuales y previstos; confirmación antes de actualizar; no sobrescribir automáticamente; no eliminar por ausencia; idempotencia, atomicidad y controles de concurrencia; auditoría de quién autoriza y ejecuta. La estrategia predeterminada `create_only`, `unchanged`, `update_candidate`, `stale`, hash normalizado, SKU en conflicto y cuarentena son propuesta técnica pendiente de validación, no decisiones aprobadas. |
 | D-03.11 | Formatos, validaciones y límites | Aprobada; validación técnica pendiente | CSV RFC 4180 y JSON UTF-8, sin compresión ni multicarga; metadatos `schema_version=catalog.v1` y `source_system` aprobado; `Idempotency-Key` obligatoria en confirmación; límites iniciales aprobados: 5 MB por archivo, máximo 1.000 registros por importación, tiempo máximo de procesamiento 60 segundos y una importación simultánea por usuario; rechazo previo; retención según D-29. Límites iniciales sujetos a validación técnica D-20. Otros parámetros (10.000 filas/variantes, 5.000 productos, 64 columnas, profundidad JSON 6, paginación 100–200) son propuesta técnica pendiente de evaluación, no límites aprobados. |
-| D-03.12 | Responsables, permisos y autorizaciones | Aprobada; asignación de roles e implementación pendientes | Permisos `catalog.import`, `catalog.import.review`, `catalog.import.approve` y `catalog.export`; separación entre preparar, importar, revisar conflictos, aprobar, ejecutar y consultar auditoría; asignación concreta de permisos a roles pendiente de definición y aprobación (no se asigna automáticamente a `owner`, `superadmin`, `admin_general` ni `sales_staff`); no ampliar `products.read`/`products.write` por inferencia; doble control pendiente de decisión; implementación en RBAC pendiente; D-05 continúa parcialmente resuelta en lo general. |
+| D-03.12 | Responsables, permisos y autorizaciones | Aprobada; asignación de roles (salvo política de exportación F1.2) e implementación pendientes | Permisos `catalog.import`, `catalog.import.review`, `catalog.import.approve` y `catalog.export`; separación entre preparar, importar, revisar conflictos, aprobar, ejecutar y consultar auditoría; asignación concreta de permisos a roles pendiente de definición y aprobación (no se asigna automáticamente a `owner`, `superadmin`, `admin_general` ni `sales_staff`; la política conceptual de exportación aprobada en F1.2 §13.6 asigna `catalog.export` a `owner` y deja sin permiso por defecto a los demás, sin implementación); no ampliar `products.read`/`products.write` por inferencia; doble control aprobado en F1.2 §13.4 (aprobador y ejecutor, usuarios distintos por identidad); implementación en RBAC pendiente; D-05: Alternativa C aceptada en F1.2 (RBAC fijo extensible por fases). |
 
 **Pendientes registrados:**
 
@@ -490,11 +519,15 @@ definiciones pendientes se marcan como tales.
     y reglas de campo (`product_external_id`, `variant_code`, etc.);
     correspondencia de `activo` con el estado interno; protocolo de URL de
     imágenes; estrategia concreta de actualización; parámetros técnicos
-    propuestos; asignación de permisos a roles; doble control para
-    precios/costos o archivado; extensión de esquema para campos sin
+    propuestos; asignación de `catalog.import`, `catalog.import.review` y
+    `catalog.import.approve` a roles; extensión de esquema para campos sin
     destino; nuevos `source_system`; retención de staging/reportes (D-29).
     La unidad menor y la política monetaria global ya no son pendientes:
-    quedaron resueltas por la política A (D-36) el 31/12/2026.
+    quedaron resueltas por la política A (D-36) el 31/12/2026. El doble
+    control y la política de cambios sensibles quedaron aprobados en F1.2
+    (sección 13); la política conceptual de exportación aprobada en F1.2
+    asigna `catalog.export` a `owner`. La matriz de F1.2-CATALOG-RBAC-04
+    sigue siendo propuesta no aprobada.
 -   **Implementación (no autorizada por esta consolidación):** importador
     y exportador, endpoints, UI, tablas futuras (`external_id_map`,
     `integration_runs`, `integration_operations`/staging, `data_conflicts`,
@@ -503,10 +536,13 @@ definiciones pendientes se marcan como tales.
     en RBAC, auditoría de importación/exportación, validaciones y flujos;
     R2 de producción.
 -   **Sin cambios:** D-01 (Sheets conserva la autoridad inicial), D-02
-    (integración con la tienda pendiente), D-05, D-19, D-20, D-25, D-27 y
-    D-29. D-30 quedó aprobada documentalmente el 31/12/2026 (sección 12),
-    sin implementar la topología. R2 sigue como destino previsto no
-    implementado; E4 no se autoriza. El contrato completo y las
+    (integración con la tienda pendiente), D-19, D-20, D-25 y D-27. D-05
+    quedó con la Alternativa C aceptada en F1.2 (sección 13.1), sin que
+    ello apruebe la matriz de asignación de permisos; D-29 conserva su
+    estado parcial con los controles de auditoría consolidados en F1.2
+    (sección 13.8). D-30 quedó aprobada documentalmente el 31/12/2026
+    (sección 12), sin implementar la topología. R2 sigue como destino
+    previsto no implementado; E4 no se autoriza. El contrato completo y las
     contradicciones documentales constan en
     `CONTRATO_CATALOGO_CSV_JSON.md`.
 
@@ -658,25 +694,184 @@ previos obligatorios y evidencia verificable.
     compatibilidad local-producción debe verificarse explícitamente y los
     riesgos documentarse antes de cada exposición o cambio relevante. Estas
     limitaciones no autorizan crear staging ni recursos adicionales.
-12. **Dependencias que no se cierran:** D-05 (permisos granulares), D-16
-    (proveedor de autenticación), D-18 (acceso de emergencia; política
-    parcialmente resuelta, flujo operativo y pruebas pendientes), D-19
-    (política y destino de almacenamiento de imágenes), D-20 (cuotas y
-    servicios Cloudflare), D-25 y D-27 (decisiones pendientes relacionadas)
-    y D-29 (retención y revisión jurídica). Conservan su estado y se
-    tramitan por separado.
+12. **Dependencias que no se cierran:** D-16 (proveedor de autenticación),
+    D-18 (acceso de emergencia; política parcialmente resuelta, flujo
+    operativo y pruebas pendientes), D-19 (política y destino de
+    almacenamiento de imágenes), D-20 (cuotas y servicios Cloudflare), D-25
+    y D-27 (decisiones pendientes relacionadas) y D-29 (retención y
+    revisión jurídica) conservan su estado y se tramitan por separado.
+    D-05 cuenta con la Alternativa C aceptada en F1.2 (sección 13.1); D-16,
+    D-18 y D-29 conservan su estado parcial con la consolidación F1.2.
 13. **Alcance exclusivamente arquitectónico y documental:** no autoriza
     modificar código o configuración, cambiar Wrangler o variables de
     entorno, crear o modificar Workers, D1, R2, dominios o recursos
     Cloudflare, configurar secretos o credenciales, ejecutar migraciones o
     modificar bases de datos, desplegar o publicar servicios, cambiar la
     tienda pública o su PWA, implementar importación/exportación de catálogo
-    ni iniciar E4, E5, D-05 u otra etapa o decisión pendiente.
+    ni iniciar E4, E5 ni implementar D-05 u otra etapa o decisión
+    pendiente.
 
 **Efectos documentales:** D-30 pasa de pendiente a aprobada documentalmente
 e integrada; la topología no está implementada ni verificada en producción,
 no se crearon recursos, no hay respaldos T2 disponibles y no se autoriza
-E4/E5 ni D-05. No se modificó código, configuración, migraciones, D1, R2,
+E4/E5 ni la implementación de D-05. No se modificó código, configuración, migraciones, D1, R2,
 recursos Cloudflare, secretos, cuentas, dominios ni tienda pública. El Plan
 Maestro local en `docs/plan-trabajo/` permanece ignorado por Git y fuera de
 esta consolidación.
+
+## 13. Consolidación F1.2 --- RBAC, cambios sensibles, exportación y seguridad (31/12/2026)
+
+**Actualización:** 31 de diciembre de 2026 (versión documental 1.10).
+Consolida las decisiones del propietario adoptadas durante la Fase 1.2.
+Su alcance es exclusivamente documental: no implementa permisos,
+endpoints, migraciones ni controles, no modifica D-03, D-30 ni otras
+decisiones aprobadas y no inicia E4/E5.
+
+### 13.1 D-05 --- Alternativa C aceptada
+
+El propietario aceptó la Alternativa C: **RBAC fijo y extensible por
+fases**. Criterios aprobados:
+
+- Mantener los roles fijos actuales.
+- Corregir primero las brechas y contradicciones existentes.
+- Incorporar permisos granulares por acción y objeto de forma progresiva.
+- Añadir alcance por objeto, sucursal u otras dimensiones solo cuando
+  exista una necesidad de negocio definida.
+- Evaluar administración configurable de roles únicamente en una fase
+  posterior, si la operación lo justifica.
+- No implementar ahora un sistema RBAC configurable completo.
+
+La aceptación de la Alternativa C no aprueba por sí sola matrices ni
+asignaciones de permisos posteriores; en particular, no aprueba la matriz
+propuesta en F1.2-CATALOG-RBAC-04.
+
+### 13.2 D-03.12 --- Permisos de catálogo y matriz propuesta
+
+Los cuatro códigos `catalog.import`, `catalog.import.review`,
+`catalog.import.approve` y `catalog.export` permanecen aprobados como
+códigos desde D-03.12. Se conserva la separación de funciones:
+preparar/cargar/validar; revisar conflictos y diferencias; aprobar dentro
+del alcance autorizado; exportar. Preparar no equivale a aprobar; aprobar
+no equivale a ejecutar; la ejecución respeta los permisos de escritura
+correspondientes y los controles de D-03.
+
+La asignación concreta de `catalog.import`, `catalog.import.review` y
+`catalog.import.approve` a `owner`, `superadmin`, `admin_general` y
+`sales_staff` sigue **pendiente de aprobación expresa** del propietario.
+La matriz propuesta en F1.2-CATALOG-RBAC-04 conserva su naturaleza de
+propuesta no aprobada y no se deriva de la aceptación de D-05. La única
+asignación con aprobación expresa es la política conceptual de exportación
+(sección 13.6).
+
+### 13.3 Política de cambios sensibles en catálogo (aprobada)
+
+El propietario aprobó la política de cambios sensibles en catálogo:
+
+- Los cambios ordinarios se ejecutan mediante `products.write`.
+- Los cambios sensibles requieren aprobación previa del propietario.
+- La aprobación y la ejecución quedan registradas por separado.
+- Sin aprobación disponible, el cambio no se ejecuta.
+- El inventario mantiene su circuito independiente mediante
+  `inventory.write`; la política no se amplía a operaciones de inventario.
+
+Se consideran sensibles, como mínimo: precio de venta, costo, estados
+comerciales de productos y variantes, stock mínimo y parámetros
+comerciales equivalentes, y creación de productos o variantes con sus
+precios y costos. La política rige los cambios sensibles manuales; las
+actualizaciones sensibles importadas conservan además la aprobación previa
+y los controles de D-03.10 y D-03.12. Su implementación técnica queda
+pendiente y no autorizada por esta consolidación.
+
+### 13.4 Doble control (aprobado)
+
+El propietario aprobó expresamente:
+
+- Quien aprueba no puede ejecutar su propia aprobación.
+- El aprobador y el ejecutor deben ser usuarios distintos.
+- Las cuentas son individuales.
+- Se registra solicitud, aprobación, ejecución, identidad, fecha, hora y
+  motivo.
+- Si no hay un segundo usuario disponible, la operación queda pendiente.
+- No hay excepciones automáticas ni aprobaciones retroactivas.
+
+No se exige que solicitante, aprobador y ejecutor sean siempre tres
+personas diferentes; la separación aprobador-ejecutor es el requisito
+aprobado. Su implementación técnica queda pendiente.
+
+### 13.5 D-18 --- Continuidad y emergencia
+
+El propietario aprobó la separación entre autoridad técnica y autoridad
+comercial:
+
+- El superadministrador mantiene la autoridad técnica y de recuperación;
+  esa autoridad no concede aprobación comercial.
+- `admin_general` no recibe facultades comerciales de aprobación por
+  defecto.
+- Si el propietario no está disponible, las aprobaciones comerciales
+  quedan pendientes.
+- Una suplencia comercial requiere designación expresa del propietario,
+  identidad individual, alcance y vigencia definidos.
+
+La recuperación técnica no constituye una vía alternativa de aprobación
+comercial. El flujo operativo y el acceso de emergencia de D-18 siguen
+pendientes.
+
+### 13.6 Exportación de catálogo (política conceptual aprobada)
+
+- `owner` puede exportar mediante `catalog.export`.
+- `superadmin`, `admin_general` y `sales_staff` no tienen permiso por
+  defecto.
+- Toda exportación debe quedar registrada en auditoría.
+- La exportación no modifica Google Sheets, la tienda pública ni el
+  catálogo.
+- Se excluyen secretos, datos internos y registros de demostración.
+- Se neutralizan fórmulas CSV para evitar ejecución no deseada al abrir
+  los archivos.
+
+La implementación de exportación no está autorizada por esta decisión
+documental. La asignación de los demás permisos de catálogo permanece
+pendiente.
+
+### 13.7 D-16 --- Autenticación (recomendación técnica)
+
+Criterio técnico recomendado para consolidación, no aprobación formal de
+proveedor:
+
+- Mantener la autenticación interna implementada en E2 para cuentas
+  administrativas.
+- No introducir ahora un proveedor externo de identidad administrativa.
+- No rehacer MFA, sesiones, recuperación ni controles de autenticación ya
+  implementados.
+- Mantener el acceso de clientes separado del acceso del personal.
+- El proveedor real de envío de WhatsApp OTP para clientes sigue sujeto a
+  evaluación específica de coste, privacidad, disponibilidad y condiciones
+  de uso.
+
+No se contrata ni integra ningún proveedor; D-16 sigue pendiente en lo
+formal.
+
+### 13.8 D-29 --- Retención y revisión de auditorías
+
+Controles consolidados en F1.2:
+
+- Los registros de auditoría son append-only.
+- No se permite modificación ni eliminación ordinaria.
+- El acceso está restringido mediante permisos autorizados.
+- Las consultas sensibles deben quedar trazadas.
+- No se habilita eliminación automática por antigüedad mientras no exista
+  una política de conservación aprobada.
+- El plazo definitivo y la disposición documental quedan sujetos a
+  revisión jurídica y de privacidad.
+- No se inventa un plazo de 12 meses ni se declara conservación
+  indefinida.
+- La regla 080 de respaldos permanece separada de la política de retención
+  de auditorías.
+
+D-29 no queda cerrada en sus aspectos jurídicos y de privacidad.
+
+### 13.9 Límites de la consolidación
+
+Esta consolidación no autoriza implementar funcionalidades, modificar
+código, Worker, frontend, backend ni migraciones, ni tocar D1, R2,
+Cloudflare, dominios, secretos, cuentas o proveedores. No inicia E4, E5
+ni etapas posteriores y no modifica la tienda pública ni Intelligence Lab.

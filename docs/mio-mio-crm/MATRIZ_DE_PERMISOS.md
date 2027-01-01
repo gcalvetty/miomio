@@ -1,7 +1,7 @@
 # Matriz de permisos --- MÍO MÍO CRM
 
-**Versión:** 1.7\
-**Última actualización:** 30 de diciembre de 2026\
+**Versión:** 1.8\
+**Última actualización:** 31 de diciembre de 2026\
 **Estado:** matriz de gobierno documental. Los permisos del módulo de
 entregas y del catálogo ya están implementados técnicamente y
 verificados; los demás dominios requieren traducción a permisos técnicos
@@ -9,7 +9,15 @@ antes de su implementación. La versión 1.7 corrige la sección 10 con los
 cuatro permisos aprobados por D-03.12 (`catalog.import`,
 `catalog.import.review`, `catalog.import.approve` y `catalog.export`),
 que aún no están implementados en RBAC y cuya asignación a roles queda
-pendiente de definición y aprobación.
+pendiente de definición y aprobación. La versión 1.8 consolida la Fase
+1.2 (sección 11): D-05 Alternativa C aceptada (RBAC fijo extensible por
+fases), separación funcional de los permisos de catálogo, política
+aprobada de cambios sensibles y doble control aprobado, y política
+conceptual aprobada de exportación (`catalog.export` para `owner`; los
+demás sin permiso por defecto). La asignación de `catalog.import`,
+`catalog.import.review` y `catalog.import.approve` a roles sigue
+pendiente y la matriz de F1.2-CATALOG-RBAC-04 conserva su naturaleza de
+propuesta no aprobada. Nada de esto implementa permisos en RBAC.
 
 ## 1. Roles
 
@@ -266,9 +274,10 @@ permisos comerciales ni modifica D-31.
     `owner`, incluyendo escalada de privilegios, restablecimiento de MFA,
     autogestión bloqueada y revocación inmediata de sesiones.
 -   La evidencia es reportada por OpenCode y no constituye auditoría
-    independiente. Las decisiones pendientes que afectan el alcance
-    granular (D-05, D-16, D-18, D-29, D-30) no se resolvieron por
-    inferencia.
+    independiente. Las decisiones que afectan el alcance granular no se
+    resolvieron por inferencia en E2: D-05 cuenta con la Alternativa C
+    aceptada en F1.2; D-16, D-18 y D-29 conservan su estado parcial con la
+    consolidación F1.2; D-30 fue aprobada posteriormente el 31/12/2026.
 
 ## 9. RBAC técnico de E3 (Catálogo)
 
@@ -302,33 +311,46 @@ creó códigos de permiso nuevos: reutiliza los permisos de catálogo de
     sesión, 403 de `sales_staff` en alta/edición de productos, variantes e
     imágenes, y acceso autenticado a imágenes.
 -   La evidencia es reportada por OpenCode y no constituye auditoría
-    independiente. D-05 (permisos granulares por acción/objeto) sigue
-    pendiente; no se amplió el alcance de permisos por inferencia.
+    independiente. D-05 quedó con la Alternativa C aceptada en F1.2
+    (sección 11): RBAC fijo extensible por fases; los permisos granulares
+    por acción/objeto siguen su incorporación progresiva. No se amplió el
+    alcance de permisos por inferencia.
 
 ## 10. Permisos de importación/exportación de catálogo (D-03.12)
 
 **Actualización:** 30 de diciembre de 2026 (versión documental 1.7;
-corrección de coherencia). Decisión de gobierno **aprobada documentalmente**
-en cuanto a los códigos de permiso; asignación a roles e implementación en
-RBAC **pendientes**. Esta sección no declara existentes los permisos ni
-amplía `products.read`, `products.write` o `inventory.write`.
+corrección de coherencia) y 31 de diciembre de 2026 (versión 1.8;
+consolidación F1.2). Decisión de gobierno **aprobada documentalmente** en
+cuanto a los códigos de permiso; la asignación a roles de
+`catalog.import`, `catalog.import.review` y `catalog.import.approve` y la
+implementación en RBAC están **pendientes**; la política conceptual de
+exportación cuenta con aprobación del propietario en F1.2 (sección 11).
+Esta sección no declara existentes los permisos ni amplía `products.read`,
+`products.write` o `inventory.write`.
 
 ### 10.1 Permisos específicos aprobados
 
 | Permiso aprobado | Ámbito | Asignación a roles |
 | --- | --- | --- |
-| `catalog.import` | Importación de catálogo (etapa de importación; relación exacta con preparar/ejecutar pendiente de definición) | **Pendiente de definición y aprobación** |
-| `catalog.import.review` | Revisión de conflictos y clasificación | **Pendiente de definición y aprobación** |
-| `catalog.import.approve` | Aprobación de importaciones | **Pendiente de definición y aprobación** |
-| `catalog.export` | Exportación de catálogo CSV/JSON | **Pendiente de definición y aprobación** |
+| `catalog.import` | Preparar, cargar y validar una importación, generar vista previa y staging; no modifica el catálogo | **Pendiente de definición y aprobación** |
+| `catalog.import.review` | Revisión de conflictos, diferencias y registros pendientes | **Pendiente de definición y aprobación** |
+| `catalog.import.approve` | Aprobación de importaciones o actualizaciones dentro del alcance autorizado | **Pendiente de definición y aprobación** |
+| `catalog.export` | Exportación de catálogo CSV/JSON | **Política conceptual aprobada en F1.2:** `owner` puede exportar; `superadmin`, `admin_general` y `sales_staff` sin permiso por defecto. Implementación en RBAC pendiente |
 
--   La asignación concreta de estos permisos a roles queda **pendiente de
-    definición y aprobación**. No se asigna automáticamente a `owner`,
-    `superadmin`, `admin_general` ni `sales_staff`.
+-   La asignación concreta de `catalog.import`, `catalog.import.review` y
+    `catalog.import.approve` a roles queda **pendiente de definición y
+    aprobación**. No se asigna automáticamente a `owner`, `superadmin`,
+    `admin_general` ni `sales_staff`.
+-   La matriz propuesta en F1.2-CATALOG-RBAC-04 conserva su naturaleza de
+    **propuesta no aprobada**; la aceptación de D-05 (Alternativa C) no la
+    aprueba.
 -   Se mantiene la separación entre preparar, importar, revisar conflictos,
-    aprobar, ejecutar y consultar auditoría.
--   La exigencia de doble control para cambios sensibles está pendiente de
-    decisión.
+    aprobar, ejecutar y consultar auditoría. Preparar no equivale a
+    aprobar; aprobar no equivale a ejecutar; la ejecución respeta los
+    permisos de escritura correspondientes y los controles de D-03.
+-   El doble control para cambios sensibles quedó **aprobado en F1.2**
+    (sección 11): aprobador y ejecutor deben ser usuarios distintos, por
+    identidad, con registro separado y sin excepciones automáticas.
 -   No se amplían por inferencia los permisos actuales de catálogo.
 
 ### 10.2 Estado técnico
@@ -340,10 +362,96 @@ amplía `products.read`, `products.write` o `inventory.write`.
 -   Su implementación requiere migración versionada, asignación por rol
     aprobada, validación en servidor, pruebas de 401/403 y auditoría; no
     fue autorizada por esta consolidación.
--   D-05 (permisos granulares por acción/objeto) continúa parcialmente
-    resuelta en lo general. La política de exportación se regirá por la
-    asignación de roles que se apruebe; no se asume asignación por esta
-    consolidación.
--   Evidencia de la aprobación: `REGISTRO_DE_DECISIONES.md` (sección 10) y
-    `CONTRATO_CATALOGO_CSV_JSON.md` (secciones 18 y 19). No hubo cambios de
-    código ni de RBAC en esta actualización.
+-   D-05: **Alternativa C aceptada en F1.2** (RBAC fijo extensible por
+    fases); los permisos granulares por acción/objeto y el alcance por
+    objeto o sucursal se incorporan de forma progresiva cuando exista
+    necesidad de negocio definida.
+-   Evidencia de la aprobación: `REGISTRO_DE_DECISIONES.md` (secciones 10
+    y 13) y `CONTRATO_CATALOGO_CSV_JSON.md` (secciones 18 y 19). No hubo
+    cambios de código ni de RBAC en esta actualización.
+
+## 11. Consolidación F1.2 --- RBAC, cambios sensibles y catálogo (31/12/2026)
+
+**Actualización:** 31 de diciembre de 2026 (versión documental 1.8).
+Registra decisiones del propietario de la Fase 1.2. Su alcance es
+documental: no implementa permisos, endpoints ni controles.
+
+### 11.1 D-05 --- Alternativa C aceptada
+
+El propietario aceptó la Alternativa C: **RBAC fijo y extensible por
+fases**. Se mantienen los roles fijos actuales; se corrigen primero las
+brechas y contradicciones existentes; los permisos granulares por acción y
+objeto se incorporan de forma progresiva; el alcance por objeto, sucursal
+u otras dimensiones se añade solo cuando exista una necesidad de negocio
+definida; la administración configurable de roles se evalúa únicamente en
+una fase posterior, si la operación lo justifica. No se implementa ahora un
+sistema RBAC configurable completo.
+
+La aceptación de D-05 no aprueba matrices ni asignaciones de permisos
+posteriores.
+
+### 11.2 Permisos de catálogo y matriz propuesta
+
+-   Los cuatro códigos de D-03.12 siguen aprobados documentalmente.
+-   `catalog.import`: preparar, cargar y validar una importación, generar
+    vista previa y staging; **no modifica el catálogo**.
+-   `catalog.import.review`: revisar conflictos, diferencias y registros
+    pendientes; no aprueba ni ejecuta.
+-   `catalog.import.approve`: autorizar expresamente las actualizaciones
+    que requieren aprobación, dentro del alcance aprobado.
+-   `catalog.export`: exportar información del catálogo conforme a la
+    política aprobada.
+-   La asignación de `catalog.import`, `catalog.import.review` y
+    `catalog.import.approve` a roles sigue pendiente de aprobación expresa.
+    La matriz de F1.2-CATALOG-RBAC-04 es una propuesta no aprobada.
+-   Implementación en RBAC: inexistente.
+
+### 11.3 Cambios sensibles en catálogo (política aprobada)
+
+El propietario aprobó:
+
+-   Los cambios ordinarios se ejecutan mediante `products.write`.
+-   Los cambios sensibles requieren aprobación previa del propietario.
+-   La aprobación y la ejecución quedan registradas por separado.
+-   Sin aprobación disponible, el cambio no se ejecuta.
+-   El inventario mantiene su circuito independiente mediante
+    `inventory.write`.
+
+Se consideran sensibles, como mínimo: precio de venta, costo, estados
+comerciales de productos y variantes, stock mínimo y parámetros comerciales
+equivalentes, y creación de productos o variantes con sus precios y
+costos. La política rige los cambios sensibles manuales; las actualizaciones
+sensibles importadas conservan además la aprobación previa y los controles
+de D-03.10 y D-03.12. No se modificó ni se elimina `products.write`; la
+implementación de los controles queda pendiente.
+
+### 11.4 Doble control (aprobado)
+
+Quien aprueba no puede ejecutar su propia aprobación. El aprobador y el
+ejecutor deben ser usuarios distintos, las cuentas son individuales y se
+registra solicitud, aprobación, ejecución, identidad, fecha, hora y motivo.
+Si no hay un segundo usuario disponible, la operación queda pendiente; no
+hay excepciones automáticas ni aprobaciones retroactivas. No se exige que
+solicitante, aprobador y ejecutor sean siempre tres personas diferentes.
+
+### 11.5 Exportación de catálogo (política conceptual aprobada)
+
+-   `owner` puede exportar mediante `catalog.export`.
+-   `superadmin`, `admin_general` y `sales_staff` no tienen permiso por
+    defecto.
+-   Toda exportación debe quedar registrada en auditoría.
+-   La exportación no modifica Google Sheets, la tienda pública ni el
+    catálogo.
+-   Se excluyen secretos, datos internos y registros de demostración.
+-   Se neutralizan fórmulas CSV para evitar ejecución no deseada al abrir
+    los archivos.
+
+La implementación de exportación no está autorizada por esta decisión
+documental.
+
+### 11.6 Límites
+
+Esta consolidación no autoriza implementar permisos, endpoints, UI,
+migraciones ni pruebas, ni modifica código, RBAC, D1, R2, Cloudflare,
+dominios, secretos, cuentas o proveedores. No inicia E4, E5 ni etapas
+posteriores.
