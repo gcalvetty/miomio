@@ -1,11 +1,17 @@
 # Registro de decisiones --- MÍO MÍO CRM
 
-**Versión:** 1.8\
+**Versión:** 1.9\
 **Última actualización:** 31 de diciembre de 2026\
 **Base:** decisiones recuperadas del historial y Plan Maestro V1.4.1.\
 **Regla:** una decisión antigua pendiente puede quedar resuelta por una
 aprobación posterior demostrable; no se reescribe la historia del
 documento anterior.\
+**Actualización 1.9:** registra la aprobación formal de D-30 — Topología de
+entornos y barreras de producción (sección 12), Alternativa B: desarrollo
+y pruebas locales y una única instancia remota de producción, sin staging
+remoto. Actualiza el estado de D-30 y mantiene las condiciones,
+restricciones, dependencias y el alcance exclusivamente documental, sin
+implementación ni verificación en producción.\
 **Actualización 1.8:** registra la política monetaria global A aprobada por
 el propietario el 31/12/2026 como D-36 (sección 11), actualiza D-03.6 y
 `catalog.v1` en tratamiento ALIGN, y documenta la resolución de la
@@ -129,9 +135,11 @@ y exportación sigue pendiente.
                     jurídica                        resuelta          por categoría y revisión jurídica
                                                                       pendientes.
 
-  D-30              Topología de entornos y         Pendiente         Definir entornos, D1 separadas,
-                    barreras de producción                            secretos, previews y barreras antes de
-                                                                      crear recursos.
+  D-30              Topología de entornos y         Aprobada          Alternativa B aprobada
+                    barreras de producción          documentalmente   documentalmente el 31/12/2026:
+                                                                      desarrollo y pruebas locales,
+                                                                      producción remota única; sin staging
+                                                                      remoto; implementación pendiente.
   ------------------------------------------------------------------------------------------------------------
 
 ## 2. Conflictos y recuperaciones de reglas
@@ -356,9 +364,10 @@ lectura al 28 de diciembre de 2026):**
     vigentes D-16 (proveedor de identidad pendiente), D-17 (MFA TOTP y
     códigos de recuperación aprobados), D-18 (recuperación parcial; flujo
     operativo/acceso de emergencia pendiente), D-29 (retención/revisión
-    jurídica pendiente), D-30 (topología de entornos pendiente) y D-05
-    (permisos granulares parcialmente resueltos). No se resolvió ningún
-    pendiente por inferencia.
+    jurídica pendiente) y D-30 (topología de entornos, entonces pendiente;
+    aprobada posteriormente el 31/12/2026, sección 12) y D-05 (permisos
+    granulares parcialmente resueltos). No se resolvió ningún pendiente por
+    inferencia.
 -   Diseño técnico implementado: TOTP RFC 6238 y códigos de recuperación
     propios con Web Crypto; secreto TOTP cifrado con AES-256-GCM y
     `AUTH_ENCRYPTION_KEY` (sin respaldo en producción); desafío MFA de
@@ -423,9 +432,9 @@ lectura al 28 de diciembre de 2026):**
     antes/después en altas y modificaciones; edición de variante en UI
     según `products.write`. Sin cambios de esquema ni migración nueva.
 -   Decisiones y pendientes vigentes: D-05 (permisos granulares), D-16,
-    D-18, D-29 y D-30; reglas 028 y 063–065 pendientes; 032 y 062 en
-    conflicto documental; 004 con cotejo pendiente. No se resolvió ningún
-    pendiente por inferencia.
+    D-18 y D-29; D-30 quedó aprobada posteriormente el 31/12/2026 (sección
+    12); reglas 028 y 063–065 pendientes; 032 y 062 en conflicto documental;
+    004 con cotejo pendiente. No se resolvió ningún pendiente por inferencia.
 -   Migraciones: E3 no agrega migración; se mantiene `0001`–`0007`. Las
     pruebas solo aplicaron migraciones en D1 temporales aisladas; no se
     modificaron la D1 persistente de desarrollo (`0001`–`0006`) ni la de
@@ -443,8 +452,9 @@ lectura al 28 de diciembre de 2026):**
 corrección de coherencia) y 31 de diciembre de 2026 (versión documental
 1.8; alineación monetaria). El usuario aprobó expresamente las doce
 decisiones D-03.1 a D-03.12 y su consolidación en
-`CONTRATO_CATALOGO_CSV_JSON.md` (documento 1.2; documento 1.3 desde el
-31/12/2026, esquema `catalog.v1`). La política monetaria global A (D-36)
+`CONTRATO_CATALOGO_CSV_JSON.md` (documento 1.2; documento 1.3 desde la
+alineación monetaria del 31/12/2026 y documento 1.4 desde la coherencia
+D-30 del 31/12/2026, esquema `catalog.v1`). La política monetaria global A (D-36)
 alinea D-03.6 y el contrato en tratamiento ALIGN sin excepción monetaria
 independiente. La propuesta `PROPUESTA_CONTRATO_CATALOGO_CSV_JSON.md` se
 conserva intacta como antecedente. La aprobación es **documental**: no implementa
@@ -493,10 +503,12 @@ definiciones pendientes se marcan como tales.
     en RBAC, auditoría de importación/exportación, validaciones y flujos;
     R2 de producción.
 -   **Sin cambios:** D-01 (Sheets conserva la autoridad inicial), D-02
-    (integración con la tienda pendiente), D-05, D-19, D-20, D-25, D-27,
-    D-29 y D-30. R2 sigue como destino previsto no implementado; E4 no se
-    autoriza. El contrato completo y las contradicciones documentales
-    constan en `CONTRATO_CATALOGO_CSV_JSON.md`.
+    (integración con la tienda pendiente), D-05, D-19, D-20, D-25, D-27 y
+    D-29. D-30 quedó aprobada documentalmente el 31/12/2026 (sección 12),
+    sin implementar la topología. R2 sigue como destino previsto no
+    implementado; E4 no se autoriza. El contrato completo y las
+    contradicciones documentales constan en
+    `CONTRATO_CATALOGO_CSV_JSON.md`.
 
 ## 11. Política monetaria global A --- D-36 (31/12/2026)
 
@@ -542,3 +554,129 @@ Las versiones históricas del Plan y la propuesta original del contrato no
 se modifican. No se modifica código, D1, API, UI, migraciones,
 importación/exportación ni despliegues; no se ejecutaron pruebas
 funcionales ni se inició una etapa posterior.
+
+## 12. D-30 --- Topología de entornos y barreras de producción (31/12/2026)
+
+**Decisión aprobada documentalmente por el propietario el 31 de
+diciembre de 2026.** Se aprueba la Alternativa B: desarrollo y pruebas
+exclusivamente locales, una única instancia remota de producción, sin
+staging remoto, y separación estricta de configuraciones, credenciales,
+secretos, bases de datos y recursos por entorno. La ausencia de staging
+remoto se acepta como limitación consciente, compensada con controles
+previos obligatorios y evidencia verificable.
+
+| ID | Decisión | Estado | Alcance aprobado |
+| --- | --- | --- | --- |
+| D-30 | Topología de entornos y barreras de producción | Aprobada documentalmente (31/12/2026); implementación pendiente | Alternativa B: desarrollo y pruebas locales; producción remota única e independiente; sin staging remoto; D1 independiente por entorno; R2 remoto condicionado a D-19 y autorización expresa; secretos y credenciales separados; coste cero; dominio independiente de la tienda pendiente; frontend y API preferentemente bajo el mismo origen del CRM. |
+
+**Condiciones aprobadas:**
+
+1. **Desarrollo y pruebas locales:** D1 de desarrollo y D1 de pruebas
+   independientes, datos ficticios identificados y aislados, R2 local
+   simulado sin acceso implícito a recursos productivos, sin secretos ni
+   bindings productivos y sin posibilidad de modificar datos reales.
+   Pruebas con `crons: []` o equivalente explícito. Los entornos pueden
+   heredar claves del nivel superior de Wrangler; cada entorno debe
+   sobrescribir explícitamente bindings, variables y triggers y no puede
+   depender de la configuración de nivel superior.
+2. **Producción remota:** Worker y D1 productivos independientes; R2 solo
+   si D-19 se resuelve y existe autorización expresa; secretos exclusivos;
+   `ENVIRONMENT=production` explícito; dominio independiente del sitio
+   público, pendiente de decisión. No se habilitan datos reales hasta
+   cumplir seguridad y respaldo.
+3. **Fallo cerrado por entorno:** configuración productiva explícita y
+   verificable; `ENVIRONMENT=production` obligatorio en despliegue; rechazo
+   de operaciones productivas si falta, está vacío o es incorrecto;
+   `AUTH_ENCRYPTION_KEY` obligatoria como secreto requerido de producción;
+   prohibición absoluta de la clave local fija o cualquier fallback
+   equivalente; bindings, variables y secretos independientes; validaciones
+   en despliegue y ejecución, sin asumir evento de arranque tradicional; una
+   configuración incompleta no se degrada silenciosamente a desarrollo ni
+   permite operaciones sensibles. Debe demostrarse que una configuración
+   productiva incompleta falla de forma segura.
+4. **Barrera frente a la tienda pública:** despliegues del CRM solo desde
+   `crm/worker/`, con configuración Wrangler específica del CRM y
+   credenciales/tokens de mínimo privilegio; prohibición de aplicar
+   accidentalmente el `wrangler.jsonc` raíz de la tienda; no se modifica ni
+   despliega la tienda pública desde esta topología; dominio, Worker,
+   recursos y credenciales permanecen separados. Verificación mediante
+   revisión de configuración y pruebas negativas antes de habilitar
+   producción.
+5. **Dominio, frontend y API:** dominio definitivo pendiente; arquitectura
+   preferida con frontend y API bajo el mismo origen del CRM (`/api` hacia
+   el Worker). Cualquier separación exige propuesta específica con CORS,
+   cookies, credenciales, CSRF, dominios permitidos y exposición de
+   endpoints. No se autoriza registrar dominios, modificar DNS ni publicar
+   rutas.
+6. **Evidencia mínima obligatoria antes de exponer producción (bloqueante):**
+   (1) D-16 resuelto y D-18 cerrado en su flujo operativo y acceso de
+   emergencia, o controles equivalentes aprobados expresamente;
+   (2) inventario completo de hostnames, dominios, previews, `workers.dev` y
+   versiones desplegadas; (3) pruebas negativas de que hostnames y
+   mecanismos alternativos no permiten acceso no autorizado; (4) evidencia
+   de que desarrollo y pruebas carecen de bindings y secretos productivos;
+   (5) respaldo T2 definido, compatible con coste cero, probado y con
+   restauración aislada verificada; (6) procedimiento de migración
+   documentado con respaldo previo, autorización y registro; (7) medición de
+   cuotas, CPU y consumo con umbrales y alertas; (8) procedimiento de
+   custodia, acceso, rotación y revocación de secretos; (9) configuración
+   productiva explícita y validaciones de fallo cerrado verificadas;
+   (10) separación comprobada entre despliegue del CRM y configuración de la
+   tienda pública. La falta de cualquiera impide considerar autorizada la
+   exposición de producción.
+7. **Respaldos y continuidad:** se mantiene la regla 080 —copias diarias,
+   retención de 30 días, copia semanal independiente, cifrado, acceso
+   restringido, pruebas de restauración aislada, RPO 24 horas y RTO
+   8 horas—. Time Travel gratuito de D1 (7 días) no sustituye el respaldo
+   T2. Barrera obligatoria: no exponer producción con datos reales hasta que
+   T2 esté definido, verificado y probado, salvo excepción expresa del
+   propietario. Destino y mecanismo compatibles con coste cero; cualquier
+   pago, suscripción o contratación requiere autorización expresa previa.
+   Retención y eliminación sujetas a D-29 y requisitos jurídicos.
+8. **Cron y tareas programadas:** triggers solo en producción cuando su
+   función esté aprobada; desarrollo local sin cron productivo; pruebas con
+   `crons: []` o equivalente explícito; producción con cron declarado
+   expresamente. No se permite herencia accidental del cron. La configuración
+   actual `* * * * *` debe revisarse antes de cualquier despliegue.
+9. **Migraciones:** preparación y validación local; revisión de
+   compatibilidad y riesgos; respaldo productivo previo; autorización
+   expresa; ejecución controlada; registro de versión, resultado y
+   evidencia; verificación posterior y recuperación documentada. No se
+   autoriza ejecutar migraciones ni modificar D1 por esta decisión.
+10. **Costos y límites:** solo servicios y cuotas gratuitas. No se autoriza
+    activar planes Paid, contratar servicios o suscripciones, incorporar
+    dependencias pagas, habilitar facturación automática ni aceptar checkout
+    o facturación sin autorización. Verificar condiciones vigentes de
+    Cloudflare antes de activar recursos. D-20 (Cuotas y servicios
+    Cloudflare) sigue pendiente de verificación. Si una exigencia de
+    seguridad, respaldo o continuidad no puede cumplirse con coste cero, se
+    documenta la limitación y se solicita decisión del propietario sin
+    reducir silenciosamente el requisito.
+11. **Limitaciones de la Alternativa B:** sin staging remoto no se valida
+    previamente una réplica completa de configuración remota, DNS, Access,
+    previews, bindings, migraciones remotas ni límites y consumo real; la
+    compatibilidad local-producción debe verificarse explícitamente y los
+    riesgos documentarse antes de cada exposición o cambio relevante. Estas
+    limitaciones no autorizan crear staging ni recursos adicionales.
+12. **Dependencias que no se cierran:** D-05 (permisos granulares), D-16
+    (proveedor de autenticación), D-18 (acceso de emergencia; política
+    parcialmente resuelta, flujo operativo y pruebas pendientes), D-19
+    (política y destino de almacenamiento de imágenes), D-20 (cuotas y
+    servicios Cloudflare), D-25 y D-27 (decisiones pendientes relacionadas)
+    y D-29 (retención y revisión jurídica). Conservan su estado y se
+    tramitan por separado.
+13. **Alcance exclusivamente arquitectónico y documental:** no autoriza
+    modificar código o configuración, cambiar Wrangler o variables de
+    entorno, crear o modificar Workers, D1, R2, dominios o recursos
+    Cloudflare, configurar secretos o credenciales, ejecutar migraciones o
+    modificar bases de datos, desplegar o publicar servicios, cambiar la
+    tienda pública o su PWA, implementar importación/exportación de catálogo
+    ni iniciar E4, E5, D-05 u otra etapa o decisión pendiente.
+
+**Efectos documentales:** D-30 pasa de pendiente a aprobada documentalmente
+e integrada; la topología no está implementada ni verificada en producción,
+no se crearon recursos, no hay respaldos T2 disponibles y no se autoriza
+E4/E5 ni D-05. No se modificó código, configuración, migraciones, D1, R2,
+recursos Cloudflare, secretos, cuentas, dominios ni tienda pública. El Plan
+Maestro local en `docs/plan-trabajo/` permanece ignorado por Git y fuera de
+esta consolidación.

@@ -1,11 +1,13 @@
 # Contrato de importación y exportación de catálogo CSV/JSON --- MÍO MÍO CRM
 
-**Versión del contrato:** `catalog.v1` (documento 1.3; actualización de alineación monetaria 31/12/2026)\
+**Versión del contrato:** `catalog.v1` (documento 1.4; actualización de coherencia D-30 y alineación monetaria 31/12/2026)\
 **Fecha de consolidación:** 30 de diciembre de 2026\
-**Actualización:** 31 de diciembre de 2026 — alineación ALIGN a la política
-monetaria global A aprobada por el propietario el 31/12/2026 (D-36). El
-esquema sigue siendo `catalog.v1`; no cambia la estructura del contrato ni
-se implementa funcionalidad.\
+**Actualización:** 31 de diciembre de 2026 — coherencia con D-30 (topología
+de entornos aprobada documentalmente; implementación y verificación en
+producción pendientes) y alineación ALIGN a la política monetaria global A
+aprobada por el propietario el 31/12/2026 (D-36). El esquema sigue siendo
+`catalog.v1`; no cambia la estructura del contrato ni se implementa
+funcionalidad.\
 **Estado:** **DECISIONES D-03.1 A D-03.12 APROBADAS DOCUMENTALMENTE** por
 el usuario el 30 de diciembre de 2026. El contrato `catalog.v1` está
 **definido documentalmente** en las reglas aprobadas; las propuestas
@@ -13,8 +15,9 @@ técnicas, los nombres de campo no aprobados y las definiciones
 pendientes permanecen identificados como tales. **No implementado.**\
 **Base:** `PROPUESTA_CONTRATO_CATALOGO_CSV_JSON.md` (preservada sin
 modificar como antecedente), reglas 047, 048, 066, 082 y 091, y decisiones
-D-01, D-02, D-03, D-05, D-07, D-19, D-20, D-25, D-27, D-29 y D-30;
-D-03.6 se interpreta conforme a la política monetaria global A (D-36).\
+D-01, D-02, D-03, D-05, D-07, D-19, D-20, D-25, D-27, D-29 y D-30
+(aprobada documentalmente el 31/12/2026); D-03.6 se interpreta conforme a
+la política monetaria global A (D-36).\
 **Ámbito:** contrato documental de catálogo del CRM. Este documento no
 autoriza ni declara implementados importadores, exportadores, endpoints,
 UI, migraciones, tablas, permisos técnicos, integración con Google
@@ -69,7 +72,8 @@ estructurales:
 | Permisos `catalog.import`, `catalog.import.review`, `catalog.import.approve` y `catalog.export` | **[APROBADO]** como códigos; asignación a roles **[PENDIENTE DE DEFINICIÓN Y APROBACIÓN]**; implementación RBAC **[PENDIENTE DE IMPLEMENTACIÓN]** |
 | Importador/exportador, endpoints, UI, tablas de integración, auditoría de importación y pruebas | **[PENDIENTE DE IMPLEMENTACIÓN]**; no autorizados por esta consolidación |
 | Imágenes en R2 como destino | **[PENDIENTE DE IMPLEMENTACIÓN]** y sujeto a D-19; R2 no se da por habilitado |
-| D-01 (autoridad inicial de Sheets), D-02 (propagación a tienda), D-05 (permisos granulares), D-19, D-20, D-25, D-27, D-29 y D-30 | Sin cambios; conservan su estado propio |
+| D-01 (autoridad inicial de Sheets), D-02 (propagación a tienda), D-05 (permisos granulares), D-19, D-20, D-25, D-27 y D-29 | Sin cambios; conservan su estado propio |
+| D-30 (topología de entornos y barreras de producción) | **[APROBADO]** documentalmente el 31/12/2026 (Alternativa B: desarrollo y pruebas locales y producción remota única, sin staging remoto); implementación y verificación en producción pendientes, no autorizadas por esta consolidación |
 
 ## 1. Objetivo y alcance
 
@@ -1137,7 +1141,12 @@ implementación técnica no está realizada.
 - **D-05:** continúa parcialmente resuelta en lo general; los cuatro
   códigos de permiso de catálogo quedan aprobados por D-03.12, con
   asignación de roles pendiente y sin implementación en RBAC.
-- **D-07, D-09, D-19, D-20, D-25, D-27, D-29 y D-30:** sin cambios.
+- **D-07, D-09, D-19, D-20, D-25, D-27 y D-29:** sin cambios.
+- **D-30:** aprobada documentalmente el 31/12/2026 (Alternativa B:
+  desarrollo y pruebas locales y producción remota única, sin staging
+  remoto); la topología y sus barreras no están implementadas ni verificadas
+  en producción. Las referencias del contrato se mantienen sin cambio de
+  alcance.
 - **Reglas 047, 048, 066, 082 y 091:** el contrato respeta la prohibición
   de movimientos de inventario no autorizados (047), precios bajo
   autoridad (048), validación/vista previa/auditoría/permisos (066),
@@ -1236,7 +1245,9 @@ se requiere abrir una migración a unidad menor.
 - **D-27:** responsable/suplente de conciliación pendiente.
 - **D-29:** privacidad, retención y revisión jurídica parcialmente
   resueltas.
-- **D-30:** topología de entornos pendiente.
+- **D-30:** topología de entornos aprobada documentalmente el 31/12/2026
+  (Alternativa B: desarrollo y pruebas locales y producción remota única,
+  sin staging remoto); no implementada ni verificada en producción.
 - **Etapas:** E4 y E5 no autorizadas; E5 (inventario) no se inicia. La
   implementación futura de este contrato requiere autorización expresa,
   migraciones probadas en D1 temporal aislada, pruebas y evidencia; no se

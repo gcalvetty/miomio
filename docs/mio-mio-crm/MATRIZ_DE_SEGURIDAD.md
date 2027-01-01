@@ -1,7 +1,7 @@
 # Matriz de seguridad --- MÍO MÍO CRM
 
-**Versión:** 1.7\
-**Última actualización:** 30 de diciembre de 2026\
+**Versión:** 1.8\
+**Última actualización:** 31 de diciembre de 2026\
 **Alcance:** reglas 067--116.\
 **Estado:** matriz documental; no acredita auditoría independiente ni
 implementación en producción. La sección 5 incorpora controles,
@@ -10,7 +10,10 @@ la sección 7 incorpora los controles de E3 (Catálogo); la sección 8
 incorpora los controles futuros aprobados para importación/exportación de
 catálogo (D-03), pendientes de implementación, corregidos en la versión
 1.7 para no presentar como aprobados límites, permisos, protocolos o
-estrategias que son propuestas técnicas pendientes.
+estrategias que son propuestas técnicas pendientes. La versión 1.8
+incorpora en la sección 9 las condiciones aprobadas de D-30 (topología de
+entornos y barreras de producción), pendientes de implementación y
+verificación.
 
 ## 1. Criterios
 
@@ -404,12 +407,13 @@ consultó ni modificó el estado remoto.
     aisladas de las pruebas; no aplicada a la D1 local persistente de
     desarrollo (`0001`–`0006`) ni a la de pruebas (`0001`–`0002`).
 -   Pendientes: D-16 (proveedor de autenticación), D-18 (acceso de
-    emergencia/recuperación operativa de superadmin), D-29
-    (retención/revisión jurídica) y D-30 (topología de entornos). No se
-    automatizó la retención de auditoría ni se habilitó un proveedor de
-    pago. No hubo despliegue ni verificación remota. Estas pruebas no
-    sustituyen la restauración de respaldo en entorno aislado ni la
-    revisión de dependencias/vulnerabilidades de toda la solución.
+    emergencia/recuperación operativa de superadmin) y D-29
+    (retención/revisión jurídica); D-30 (topología de entornos) fue
+    aprobada posteriormente el 31/12/2026 (sección 9, implementación
+    pendiente). No se automatizó la retención de auditoría ni se habilitó
+    un proveedor de pago. No hubo despliegue ni verificación remota. Estas
+    pruebas no sustituyen la restauración de respaldo en entorno aislado ni
+    la revisión de dependencias/vulnerabilidades de toda la solución.
 
 ## 7. Controles de E3 --- Catálogo
 
@@ -467,11 +471,12 @@ constituye auditoría independiente ni autoriza producción.
     importación por faltar columnas obligatorias, identificadores,
     mapeos y reglas de duplicados; D-01 mantiene a Sheets como autoridad
     inicial; D-02 mantiene pendiente la integración con la tienda.
--   Pendientes vigentes: D-05, D-16, D-18, D-29 y D-30; reglas 028 y
-    063–065 pendientes; 032 y 062 en conflicto; 004 con cotejo pendiente.
-    Estas pruebas no sustituyen auditoría independiente, restauración de
-    respaldo en entorno aislado ni revisión de dependencias de toda la
-    solución.
+-   Pendientes vigentes: D-05, D-16, D-18 y D-29; D-30 quedó aprobada
+    posteriormente el 31/12/2026 (sección 9, implementación pendiente);
+    reglas 028 y 063–065 pendientes; 032 y 062 en conflicto; 004 con cotejo
+    pendiente. Estas pruebas no sustituyen auditoría independiente,
+    restauración de respaldo en entorno aislado ni revisión de dependencias
+    de toda la solución.
 
 ## 8. Controles futuros de importación/exportación de catálogo (D-03)
 
@@ -529,6 +534,109 @@ migraciones, conexiones externas o pruebas con datos reales.
     pendiente de evaluación, no límites aprobados.
 -   Dependencias sin cambios: D-01 (Sheets autoridad inicial), D-02
     (tienda), D-05 (permisos granulares), D-19 (R2), D-20 (cuotas), D-25
-    (corte), D-29 (retención) y D-30 (entornos). E4 no se autoriza.
+    (corte) y D-29 (retención). D-30 (entornos) quedó aprobada
+    documentalmente el 31/12/2026 (sección 9), con implementación
+    pendiente. E4 no se autoriza.
 -   Detalle completo en `CONTRATO_CATALOGO_CSV_JSON.md` (secciones 14 a 18
     y 21) y `REGISTRO_DE_DECISIONES.md` (sección 10).
+
+## 9. D-30 --- Topología de entornos y barreras de producción
+
+**Actualización:** 31 de diciembre de 2026 (versión documental 1.8).
+Registra condiciones **aprobadas documentalmente** por el propietario el
+31/12/2026 conforme a la Alternativa B. La topología **no está
+implementada ni verificada en producción**; estos controles no acreditan
+implementación, recursos creados ni respaldos T2 disponibles.
+
+-   **Entornos aislados (regla 096):** desarrollo y pruebas exclusivamente
+    locales, con D1 independientes, datos ficticios aislados, R2 local
+    simulado sin acceso a recursos productivos, sin secretos ni bindings
+    productivos y sin posibilidad de modificar datos reales. Producción es
+    una única instancia remota con Worker y D1 propios; R2 solo si D-19 se
+    resuelve y existe autorización expresa. Sin staging remoto.
+-   **Herencia de configuración y cron:** cada entorno sobrescribe
+    explícitamente bindings, variables y triggers y no depende de la
+    configuración de nivel superior de Wrangler. Pruebas con `crons: []` o
+    equivalente explícito; cron solo en producción cuando su función esté
+    aprobada; revisar la configuración actual `* * * * *` antes de
+    cualquier despliegue.
+-   **Fallo cerrado (reglas 088, 097 y 115):** configuración productiva
+    explícita y verificable; `ENVIRONMENT=production` obligatorio en
+    despliegue; rechazo de operaciones productivas si falta, está vacío o
+    es incorrecto; `AUTH_ENCRYPTION_KEY` obligatoria y declarada como
+    secreto requerido de producción; prohibición absoluta de la clave local
+    fija o fallback equivalente; bindings, variables y secretos
+    independientes; validaciones en despliegue y ejecución, sin asumir
+    evento de arranque tradicional; una configuración incompleta no se
+    degrada silenciosamente a desarrollo ni permite operaciones sensibles.
+    Debe demostrarse que falla de forma segura.
+-   **Separación de la tienda pública:** despliegues del CRM solo desde
+    `crm/worker/`, configuración Wrangler específica del CRM, credenciales
+    y tokens de mínimo privilegio, prohibición de aplicar accidentalmente
+    el `wrangler.jsonc` raíz y separación de dominio, Worker, recursos y
+    credenciales. No se modifica ni despliega la tienda pública desde esta
+    topología. Verificación mediante revisión de configuración y pruebas
+    negativas.
+-   **Dominio, frontend y API (regla 094):** dominio definitivo pendiente,
+    independiente de la tienda pública; preferencia por frontend y API bajo
+    el mismo origen del CRM (`/api` hacia el Worker). Cualquier separación
+    requiere propuesta específica de CORS, cookies, credenciales, CSRF,
+    dominios permitidos y exposición de endpoints. No se autoriza registrar
+    dominios, modificar DNS ni publicar rutas.
+-   **Evidencia mínima bloqueante antes de exponer producción:** D-16
+    resuelto y D-18 cerrado en flujo operativo y acceso de emergencia, o
+    controles equivalentes aprobados expresamente; inventario completo de
+    hostnames, dominios, previews, `workers.dev` y versiones desplegadas;
+    pruebas negativas de acceso no autorizado por hostnames o mecanismos
+    alternativos; evidencia de ausencia de bindings y secretos productivos
+    en desarrollo y pruebas; respaldo T2 definido, compatible con coste
+    cero, probado y con restauración aislada verificada; procedimiento de
+    migración documentado con respaldo previo, autorización y registro;
+    medición de cuotas, CPU y consumo con umbrales y alertas; custodia,
+    acceso, rotación y revocación de secretos; configuración productiva
+    explícita y validaciones de fallo cerrado verificadas; separación
+    comprobada entre despliegue del CRM y configuración de la tienda
+    pública. La falta de cualquiera impide considerar autorizada la
+    exposición.
+-   **Continuidad y respaldos (reglas 080, 092 y 109):** se mantiene la
+    regla 080 —copias diarias, retención de 30 días, copia semanal
+    independiente, cifrado, acceso restringido, pruebas de restauración
+    aislada, RPO 24 h y RTO 8 h—. Time Travel gratuito de D1 (7 días) no
+    sustituye el respaldo T2. Barrera obligatoria: no exponer producción
+    con datos reales hasta que T2 esté definido, verificado y probado,
+    salvo excepción expresa del propietario. Destino y mecanismo
+    compatibles con coste cero; cualquier pago, suscripción o contratación
+    requiere autorización expresa previa. Retención y eliminación sujetas a
+    D-29 y requisitos jurídicos.
+-   **Secretos y credenciales (regla 110):** secretos exclusivos de
+    producción, sin secretos productivos en desarrollo, pruebas o
+    previews; custodia, mínimo acceso, rotación y revocación documentadas
+    como requisito previo a la exposición. Bindings y credenciales
+    independientes por entorno.
+-   **Migraciones y costos:** toda migración productiva requiere validación
+    local, revisión de compatibilidad y riesgos, respaldo productivo previo,
+    autorización expresa, ejecución controlada, registro de
+    versión/resultado/evidencia, verificación posterior y recuperación
+    documentada. Solo servicios y cuotas gratuitas; no se autoriza activar
+    planes Paid, suscripciones, dependencias pagas ni facturación
+    automática sin autorización; verificar condiciones vigentes de
+    Cloudflare (D-20 sigue pendiente de verificación). Si un requisito de
+    seguridad, respaldo o continuidad no puede cumplirse con coste cero, se
+    documenta la limitación y se solicita decisión sin reducir
+    silenciosamente el requisito.
+-   **Limitaciones de la Alternativa B:** sin staging remoto no se valida
+    previamente una réplica completa de configuración remota, DNS, Access,
+    previews, bindings, migraciones remotas ni límites y consumo real; la
+    compatibilidad local-producción debe verificarse explícitamente y los
+    riesgos documentarse antes de cada exposición o cambio relevante. No
+    se autoriza crear staging ni recursos adicionales.
+-   **Dependencias y límites:** D-05, D-16, D-18, D-19, D-20, D-25, D-27 y
+    D-29 conservan su estado. La aprobación es exclusivamente arquitectónica
+    y documental: no autoriza código, configuración, Wrangler, variables,
+    Workers, D1, R2, dominios, recursos Cloudflare, secretos, credenciales,
+    migraciones, bases de datos, despliegues, tienda pública/PWA,
+    importación/exportación de catálogo ni inicio de E4, E5 o D-05. El Plan
+    Maestro local en `docs/plan-trabajo/` permanece ignorado por Git y
+    fuera de esta consolidación.
+-   **Detalle:** `REGISTRO_DE_DECISIONES.md` (sección 12) y
+    `README.md` (Estado de D-30).
