@@ -1,8 +1,8 @@
 # Documento maestro de reglas --- MÍO MÍO CRM
 
-**Versión documental:** 1.7\
+**Versión documental:** 1.8\
 **Fecha de consolidación:** 25 de diciembre de 2026\
-**Última actualización:** 30 de diciembre de 2026\
+**Última actualización:** 31 de diciembre de 2026\
 **Estado:** consolidación documental; no constituye evidencia de
 implementación. La actualización 1.1 incorporó las decisiones aprobadas
 del módulo de entregas sin modificar el inventario de reglas; la 1.2
@@ -19,7 +19,10 @@ documental de D-03.1 a D-03.12 y remite el contrato consolidado
 `CONTRATO_CATALOGO_CSV_JSON.md`, sin modificar el inventario de reglas ni
 declarar implementación; la 1.7 corrige la consolidación de D-03 para
 distinguir decisiones aprobadas, definiciones contractuales, propuestas
-técnicas pendientes e implementación pendiente.
+técnicas pendientes e implementación pendiente; la 1.8 registra la
+política monetaria global A (D-36, 31/12/2026) y la alineación de D-03.6
+y `catalog.v1`, sin modificar el inventario de reglas ni declarar
+implementación técnica.
 
 ## 1. Propósito y alcance
 
@@ -784,12 +787,47 @@ nuevos ni pruebas de importación.
   correspondencia de `activo`; protocolo de URL; estrategia concreta de
   actualización; parámetros técnicos propuestos; asignación de permisos a
   roles; doble control para precios/costos/archivado; extensión de esquema
-  para campos sin destino; unidad menor/política monetaria global; nuevos
-  `source_system`; retención de staging/reportes (D-29).
+  para campos sin destino; nuevos `source_system`; retención de
+  staging/reportes (D-29). La unidad menor y la política monetaria global
+  ya no son pendientes: quedaron resueltas por la política A (D-36) el
+  31/12/2026.
 - R2 sigue siendo destino previsto (D-19), no habilitado; la importación no
   descarga, copia ni elimina imágenes.
 - D-19, D-20, D-25, D-27, D-29 y D-30 no cambian; E4 y E5 no se autorizan.
 - La contradicción del Plan Maestro V1.4.1, sección 6.4 (unidad menor con
-  moneda explícita) frente a D-03.6 para `catalog.v1` (entero BOB) se
-  documenta en el contrato (sección 20) sin modificar el Plan Maestro y sin
-  declarar resuelta la política monetaria global.
+  moneda explícita) frente a D-03.6 para `catalog.v1` (entero BOB) quedó
+  **resuelta el 31/12/2026** por la política monetaria global A (D-36):
+  D-03.6 queda alineada y `catalog.v1` en tratamiento ALIGN; la sección
+  6.4 del Plan refleja la política vigente y conserva la trazabilidad de
+  la propuesta anterior desplazada. Sin cambios de código ni D1.
+
+## 13. Política monetaria global A --- D-36 (31/12/2026)
+
+La versión documental 1.8 no modifica el inventario de reglas ni su
+recuento. Registra la política monetaria global A aprobada por el
+propietario el 31/12/2026 como D-36: importes enteros en BOB, sin centavos
+en el modelo monetario; alcance monetario actual solo BOB, sin multimoneda
+ni conversión automática. La autoridad vigente es la política A y no se
+reabre por inferencia.
+
+- **Seis confirmaciones aprobadas:** (1) precios y costos fraccionarios se
+  rechazan y envían a revisión, sin redondeo automático; (2) precios y
+  costos del negocio en enteros BOB, manteniendo separación precio/costo;
+  (3) anticipo de reserva del 60 % redondeado hacia arriba al siguiente
+  boliviano entero, equivalente a `Math.ceil(total * 60 / 100)`, con
+  vigencia de 24 horas; (4) cupones, descuentos y premios fijos en enteros
+  BOB, y descuentos porcentuales futuros sujetos a decisión independiente;
+  (5) alcance monetario solo BOB, sin multimoneda ni conversión
+  automática; (6) archivos `catalog.v1` con importes ambiguos,
+  fraccionarios o moneda no identificada se rechazan o revisan sin
+  convertir ni redondear automáticamente y sin asumir BOB.
+- **D-03.6 y `catalog.v1`:** alineados en tratamiento ALIGN a la política
+  global A, sin excepción monetaria independiente; se mantiene la
+  separación precio/costo y no se infiere costo desde precio.
+- **Plan Maestro 6.4:** la redacción anterior (unidad menor con moneda
+  explícita) era propuesta consolidada pendiente de aprobación y queda
+  desplazada en representación monetaria por la política A; se conserva
+  su trazabilidad en el propio Plan y en versiones históricas.
+- **Sin implementación:** no se modifica código, D1, API, UI, migraciones,
+  permisos, importación/exportación ni despliegues; no se ejecutan pruebas
+  funcionales ni se inicia E4/E5.

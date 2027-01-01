@@ -1,11 +1,17 @@
 # Registro de decisiones --- MÍO MÍO CRM
 
-**Versión:** 1.7\
-**Última actualización:** 30 de diciembre de 2026\
+**Versión:** 1.8\
+**Última actualización:** 31 de diciembre de 2026\
 **Base:** decisiones recuperadas del historial y Plan Maestro V1.4.1.\
 **Regla:** una decisión antigua pendiente puede quedar resuelta por una
 aprobación posterior demostrable; no se reescribe la historia del
 documento anterior.\
+**Actualización 1.8:** registra la política monetaria global A aprobada por
+el propietario el 31/12/2026 como D-36 (sección 11), actualiza D-03.6 y
+`catalog.v1` en tratamiento ALIGN, y documenta la resolución de la
+contradicción con el Plan Maestro 6.4 conservando la trazabilidad de la
+propuesta anterior. Sin cambios de código, D1, API, UI, migraciones ni
+implementación.\
 **Actualización 1.7:** corrige la consolidación documental de D-03.1 a
 D-03.12 (sección 10) para distinguir decisiones aprobadas, definiciones
 contractuales, propuestas técnicas pendientes e implementación pendiente.
@@ -434,11 +440,14 @@ lectura al 28 de diciembre de 2026):**
 ## 10. D-03 --- Contrato de catálogo CSV/JSON (30/12/2026)
 
 **Actualización:** 30 de diciembre de 2026 (versión documental 1.7;
-corrección de coherencia). El usuario aprobó expresamente las doce
+corrección de coherencia) y 31 de diciembre de 2026 (versión documental
+1.8; alineación monetaria). El usuario aprobó expresamente las doce
 decisiones D-03.1 a D-03.12 y su consolidación en
-`CONTRATO_CATALOGO_CSV_JSON.md` (documento 1.2, esquema `catalog.v1`). La
-propuesta `PROPUESTA_CONTRATO_CATALOGO_CSV_JSON.md` se conserva intacta
-como antecedente. La aprobación es **documental**: no implementa
+`CONTRATO_CATALOGO_CSV_JSON.md` (documento 1.2; documento 1.3 desde el
+31/12/2026, esquema `catalog.v1`). La política monetaria global A (D-36)
+alinea D-03.6 y el contrato en tratamiento ALIGN sin excepción monetaria
+independiente. La propuesta `PROPUESTA_CONTRATO_CATALOGO_CSV_JSON.md` se
+conserva intacta como antecedente. La aprobación es **documental**: no implementa
 importadores, exportadores, endpoints, tablas, permisos RBAC ni
 integraciones, y no modifica D-01, D-02 ni la sección 9 (histórica de E3).
 Las propuestas técnicas, los nombres de campo no aprobados y las
@@ -451,7 +460,7 @@ definiciones pendientes se marcan como tales.
 | D-03.3 | Estabilidad de identificadores del origen | Aprobada; verificación pendiente | No asumir que `id` de Sheets ni `submission_id` sean únicos, estables o inmutables. Verificar en inspección autorizada antes de aprobar actualizaciones; hasta entonces solo carga inicial en creación con revisión humana y sin actualizaciones automáticas, o acordar otro identificador estable. |
 | D-03.4 | Categorías y correspondencias | Aprobada; tabla de correspondencia pendiente de decisión | Importación solo referencia `categories.code` existente y activa; no crea, renombra, activa ni desactiva categorías; no acepta `category_id` interno; no inventa correspondencia desde `niñas`/`niños`/`bebés`; se requiere tabla explícita aprobada por el negocio; `subcategoria`/`temporada` no se convierten en categorías; `categories` en JSON es referencia de solo lectura. |
 | D-03.5 | Productos y variantes | Aprobada documentalmente; nombres y reglas de campo pendientes de validación | CSV una fila por variante; agrupación de filas bajo un producto requiere identificadores externos verificados y reglas de consistencia; JSON `variants[]` anidado (propuesta); al menos una variante; tallas canónicas D1 para ropa y texto libre <=60 para peluches; normalización `0-3M`→`0-3`, `3-6M`→`3-6`; `6-12M` y `1` requieren cambio de código separado; no derivar identificador de variante en silencio; no importar `product_id`; atributos cambiables solo con actualización confirmada. Los nombres `product_external_id` y `variant_code` y sus reglas concretas son propuesta de contrato pendiente de validación. |
-| D-03.6 | Precios, costos y moneda | Aprobada para `catalog.v1`; contradicción superior pendiente | Importes CRM enteros en BOB para `catalog.v1`; no redondear ni convertir automáticamente; no asumir BOB si la moneda de origen no está identificada; no inferir el costo a partir del precio de venta; `cost_bob` nullable; rechazo en cuarentena de decimales, coma, símbolos o moneda no identificada/distinta conservando valor original. Contradicción con Plan Maestro 6.4 (unidad menor con moneda explícita) pendiente de resolución de alcance superior; no se modifica el Plan Maestro ni se declara resuelta la política monetaria global. |
+| D-03.6 | Precios, costos y moneda | Aprobada documentalmente; alineada a la política A (D-36); contradicción superior resuelta | Importes CRM enteros en BOB para `catalog.v1`, en tratamiento ALIGN a la política monetaria global A (D-36) sin excepción monetaria independiente; sin centavos; no redondear ni convertir automáticamente; no asumir BOB si la moneda de origen no está identificada; no inferir el costo a partir del precio de venta; `cost_bob` nullable; rechazo o revisión de ambiguos, fraccionarios, decimales, coma, símbolos o moneda no identificada/distinta conservando valor original; separación precio/costo. La contradicción con el Plan Maestro 6.4 quedó resuelta el 31/12/2026 a favor de la política A, con trazabilidad de la propuesta anterior. |
 | D-03.7 | Stock e inventario | Aprobada documentalmente | La importación no modifica `stock_qty` ni crea/actualiza `inventory_movements`; la observación de stock de origen (campo propuesto `source_stock_qty`) no es stock vendible ni autoritativo; `stock_mirror` es tabla futura no creada; mientras no exista, el valor se reporta y no se persiste; D-01, D-07, D-25 y E5 no cambian. |
 | D-03.8 | Imágenes y almacenamiento | Aprobada; protocolo y almacenamiento pendientes | `url_imagen` es referencia externa; la importación no descarga, copia ni elimina imágenes (incluido Drive→R2); conservar validación de acceso, legitimidad, formato y tamaño; R2 es destino previsto D-19 no implementado; sin borrado de imágenes por ausencia; protocolo permitido, límite de URL y representación CSV/JSON quedan como definición técnica pendiente; copia a R2 sujeta a D-19 y decisión separada. |
 | D-03.9 | Campos sin destino y fechas | Aprobada; correspondencia de `activo` pendiente | `activo` permanece entre los campos mínimos del origen; su correspondencia exacta con el estado interno del CRM está pendiente de definición (no se presenta `true`→`active`/`false`→`archived` como aprobado); `variant_active` es propuesta técnica; `subcategoria`, `temporada`, `destacado`, `es_novedad`, `fecha_ingreso` y `fecha_publicacion` se conservan en reporte/staging como columnas de origen no aplicadas, sin descartarse; extensión de esquema requiere decisión separada; `moneda` se rige por D-03.6; `source_updated_at` es propuesta técnica opcional y sin él no hay actualización automática; no confundir fechas con `created_at`/`updated_at`. |
@@ -473,8 +482,9 @@ definiciones pendientes se marcan como tales.
     imágenes; estrategia concreta de actualización; parámetros técnicos
     propuestos; asignación de permisos a roles; doble control para
     precios/costos o archivado; extensión de esquema para campos sin
-    destino; unidad menor/política monetaria global; nuevos `source_system`;
-    retención de staging/reportes (D-29).
+    destino; nuevos `source_system`; retención de staging/reportes (D-29).
+    La unidad menor y la política monetaria global ya no son pendientes:
+    quedaron resueltas por la política A (D-36) el 31/12/2026.
 -   **Implementación (no autorizada por esta consolidación):** importador
     y exportador, endpoints, UI, tablas futuras (`external_id_map`,
     `integration_runs`, `integration_operations`/staging, `data_conflicts`,
@@ -487,3 +497,48 @@ definiciones pendientes se marcan como tales.
     D-29 y D-30. R2 sigue como destino previsto no implementado; E4 no se
     autoriza. El contrato completo y las contradicciones documentales
     constan en `CONTRATO_CATALOGO_CSV_JSON.md`.
+
+## 11. Política monetaria global A --- D-36 (31/12/2026)
+
+**Decisión aprobada por el propietario el 31 de diciembre de 2026.**
+MÍO MÍO CRM adopta la política monetaria global A: importes enteros
+expresados en bolivianos (BOB), sin centavos en el modelo monetario y con
+alcance monetario actual solo BOB. No se admite multimoneda ni conversión
+automática ni una escala monetaria alternativa. Esta decisión es autoridad
+vigente y no reabre decisiones comerciales ajenas.
+
+| ID | Decisión | Estado | Alcance aprobado |
+| --- | --- | --- | --- |
+| D-36 | Política monetaria global A | Aprobada explícitamente (31/12/2026) | Importes enteros en BOB, sin centavos, para todo el CRM; las seis confirmaciones comerciales del apartado siguiente; `catalog.v1` en tratamiento ALIGN; resolución de la contradicción con el Plan Maestro 6.4. |
+
+**Seis confirmaciones comerciales aprobadas:**
+
+1. **Precios y costos fraccionarios:** se rechazan y se envían a revisión;
+   no se redondean automáticamente.
+2. **Precios y costos del negocio:** se expresan en importes enteros BOB;
+   se mantiene la separación entre precio y costo y no se infiere el costo
+   desde el precio.
+3. **Anticipo de reserva:** se conserva el anticipo mínimo del 60 % con
+   vigencia de 24 horas; el anticipo se redondea hacia arriba al siguiente
+   boliviano entero, equivalente a `Math.ceil(total * 60 / 100)`.
+4. **Cupones, descuentos y premios:** los importes fijos se expresan en
+   enteros BOB; los descuentos porcentuales futuros requieren decisión
+   independiente y no quedan aprobados por esta política.
+5. **Alcance monetario:** solo BOB; sin multimoneda ni conversión
+   automática.
+6. **Archivos `catalog.v1`:** los importes ambiguos, fraccionarios o con
+   moneda no identificada se rechazan o se envían a revisión, sin
+   convertir ni redondear automáticamente; no se asume BOB cuando la
+   moneda de origen no está identificada.
+
+**Efectos documentales:** D-03.6 queda alineada a la política A y el
+contrato `catalog.v1` en tratamiento ALIGN, sin excepción monetaria
+independiente. La redacción anterior del Plan Maestro V1.4.1, sección 6.4
+(importes enteros en unidad menor con código de moneda explícito), era una
+propuesta consolidada pendiente de aprobación y queda desplazada en
+representación monetaria por la política A; la sección 6.4 actual refleja
+la política vigente y conserva la trazabilidad de la propuesta anterior.
+Las versiones históricas del Plan y la propuesta original del contrato no
+se modifican. No se modifica código, D1, API, UI, migraciones,
+importación/exportación ni despliegues; no se ejecutaron pruebas
+funcionales ni se inició una etapa posterior.
