@@ -221,6 +221,7 @@ async function main() {
     const anon = new Client(baseUrl);
     const owner = new Client(baseUrl);
     const sales = new Client(baseUrl);
+    const exec = new Client(baseUrl);
 
     group("A. Bootstrap y acceso al catalogo");
     const OWNER_PASS = "OwnerCat!2026";
@@ -259,6 +260,42 @@ async function main() {
       const ch = await sales.post("/api/auth/change-password", { current_password: SALES_PASS, new_password: SALES_PASS2 });
       assert.equal(ch.status, 200);
     });
+
+    let execId = null;
+    const EXEC_PASS = "AdminCat!2026";
+    const EXEC_PASS2 = "AdminCat!2027";
+    secrets.push(EXEC_PASS, EXEC_PASS2);
+    await test("owner crea ejecutor admin_general con MFA para doble control", async () => {
+      const u = await owner.post("/api/users", {
+        first_name: "Admin", last_name: "Ejecutor", phone: "70001003", email: "admin.e3@local.test",
+        password: EXEC_PASS, role_code: "admin_general", status: "active",
+      });
+      assert.equal(u.status, 201);
+      execId = u.json.id;
+      const l = await exec.post("/api/auth/login", { identifier: "admin.e3@local.test", password: EXEC_PASS });
+      assert.equal(l.status, 200);
+      const ch = await exec.post("/api/auth/change-password", { current_password: EXEC_PASS, new_password: EXEC_PASS2 });
+      assert.equal(ch.status, 200);
+      const setup = await exec.post("/api/auth/mfa/setup", {});
+      assert.equal(setup.status, 200);
+      const execSecret = setup.json.secret;
+      secrets.push(execSecret);
+      const en = await exec.post("/api/auth/mfa/enable", { code: totp(execSecret, 0) });
+      assert.equal(en.status, 200);
+      assert.equal(en.json.mfa_enabled, true);
+    });
+
+    async function submitAndRun({ operation_type, target_id, payload, requester = owner, executor = exec, reason = "Prueba E3" }) {
+      const reqBody = { operation_type, payload, reason };
+      if (target_id !== undefined) reqBody.target_id = target_id;
+      const created = await requester.post("/api/approvals/requests", reqBody);
+      if (created.status !== 201) return { created };
+      const id = created.json.request.id;
+      const ap = await owner.post(`/api/approvals/requests/${id}/approve`, { reason: "Aprobado E3" });
+      if (ap.status !== 200) return { created, ap, id };
+      const ex = await executor.post(`/api/approvals/requests/${id}/execute`, {});
+      return { created, ap, ex, id, request: ex.json?.request };
+    }
 
     let p1 = null;
     let p2 = null;
@@ -312,20 +349,37 @@ async function main() {
     });
 
     await test("crear producto con variantes, precio, costo y categoria; margen calculado", async () => {
-      const r = await owner.post("/api/products", {
-        category_code: "ropa_nueva",
-        name: "Conjunto E3 Nino",
-        sku: "E3-SKU-001",
-        description: "Producto ficticio de prueba E3",
-        price_bob: 120,
-        cost_bob: 70,
-        variants: [
-          { size_label: "4", color: "Rojo", variant_code: "4-RJ", min_stock: 1 },
-          { size_label: "6", color: "Azul", variant_code: "6-AZ", min_stock: 0 },
-        ],
+      // Intento directo sin aprobacion: rechazado 409 APPROVAL_REQUIRED sin mutar.
+      const beforeCount = Number(sql.query("SELECT count(*) AS n FROM products")[0].n);
+      const direct = await owner.post("/api/products", {
+        category_code: "ropa_nueva", name: "Directo no permitido", price_bob: 10,
       });
-      assert.equal(r.status, 201);
-      p1 = r.json.product;
+      assert.equal(direct.status, 409);
+      assert.equal(direct.json.code, "APPROVAL_REQUIRED");
+      assert.equal(Number(sql.query("SELECT count(*) AS n FROM products")[0].n), beforeCount);
+
+      const run = await submitAndRun({
+        operation_type: "product.create",
+        payload: {
+          category_code: "ropa_nueva",
+          name: "Conjunto E3 Nino",
+          sku: "E3-SKU-001",
+          description: "Producto ficticio de prueba E3",
+          price_bob: 120,
+          cost_bob: 70,
+          variants: [
+            { size_label: "4", color: "Rojo", variant_code: "4-RJ", min_stock: 1 },
+            { size_label: "6", color: "Azul", variant_code: "6-AZ", min_stock: 0 },
+          ],
+        },
+      });
+      assert.equal(run.created.status, 201);
+      assert.equal(run.ap.status, 200);
+      assert.equal(run.ex.status, 200);
+      assert.equal(run.request.status, "executed");
+      const detail = await exec.get(`/api/products/${run.result ?? run.ex.json.result.entity_id}`);
+      assert.equal(detail.status, 200);
+      p1 = detail.json.product;
       assert.equal(p1.name, "Conjunto E3 Nino");
       assert.equal(p1.category_code, "ropa_nueva");
       assert.equal(p1.price_bob, 120);
@@ -341,41 +395,58 @@ async function main() {
     });
 
     await test("crear producto de peluches con talla libre y sin variantes", async () => {
-      const r = await owner.post("/api/products", {
-        category_code: "peluches",
-        name: "Peluche E3 Oso",
-        sku: "E3-PLU-001",
-        price_bob: 85,
-        variants: [{ size_label: "30 cm", color: "Beige", variant_code: "PLU-30-BE" }],
+      const run = await submitAndRun({
+        operation_type: "product.create",
+        payload: {
+          category_code: "peluches",
+          name: "Peluche E3 Oso",
+          sku: "E3-PLU-001",
+          price_bob: 85,
+          variants: [{ size_label: "30 cm", color: "Beige", variant_code: "PLU-30-BE" }],
+        },
       });
-      assert.equal(r.status, 201);
-      p2 = r.json.product;
+      assert.equal(run.created.status, 201);
+      assert.equal(run.ex.status, 200);
+      const detail = await owner.get(`/api/products/${run.ex.json.result.entity_id}`);
+      p2 = detail.json.product;
       assert.equal(p2.category_code, "peluches");
       assert.equal(p2.variants.length, 1);
       assert.equal(p2.variants[0].size_label, "30 cm");
       assert.equal(p2.cost_bob, null);
       assert.equal(p2.margin_bob, null);
 
-      const noVar = await owner.post("/api/products", {
-        category_code: "ropa_seleccionada",
-        name: "Producto E3 sin variantes",
-        sku: "E3-NOVAR-001",
-        price_bob: 50,
+      const runNoVar = await submitAndRun({
+        operation_type: "product.create",
+        payload: {
+          category_code: "ropa_seleccionada",
+          name: "Producto E3 sin variantes",
+          sku: "E3-NOVAR-001",
+          price_bob: 50,
+        },
       });
-      assert.equal(noVar.status, 201);
+      assert.equal(runNoVar.created.status, 201);
+      assert.equal(runNoVar.ex.status, 200);
+      const noVar = await owner.get(`/api/products/${runNoVar.ex.json.result.entity_id}`);
+      assert.equal(noVar.status, 200);
       assert.equal(noVar.json.product.variants.length, 0);
     });
 
     await test("validaciones de alta: categoria, nombre, precio, costo, talla y variants", async () => {
-      assert.equal((await owner.post("/api/products", { category_code: "no_existe", name: "X", price_bob: 10 })).status, 400);
-      assert.equal((await owner.post("/api/products", { category_code: "ropa_nueva", name: "   ", price_bob: 10 })).status, 400);
-      assert.equal((await owner.post("/api/products", { category_code: "ropa_nueva", name: "X", price_bob: -1 })).status, 400);
-      assert.equal((await owner.post("/api/products", { category_code: "ropa_nueva", name: "X", price_bob: 10.5 })).status, 400);
-      assert.equal((await owner.post("/api/products", { category_code: "ropa_nueva", name: "X", price_bob: 10, cost_bob: -2 })).status, 400);
-      assert.equal((await owner.post("/api/products", { category_code: "ropa_nueva", name: "X", price_bob: 10, variants: "no-lista" })).status, 400);
-      assert.equal((await owner.post("/api/products", { category_code: "ropa_nueva", name: "X", price_bob: 10, variants: [{ size_label: "99" }] })).status, 400);
-      assert.equal((await owner.post("/api/products", { category_code: "ropa_nueva", name: "X", price_bob: 10, variants: [null] })).status, 400);
-      assert.equal((await owner.post("/api/products", { category_code: "ropa_nueva", name: "X", price_bob: 10, variants: [{ variant_code: "A", stock_qty: -1 }] })).status, 400);
+      const req = (payload) => owner.post("/api/approvals/requests", {
+        operation_type: "product.create", payload, reason: "Validacion E3",
+      });
+      assert.equal((await req({ category_code: "no_existe", name: "X", price_bob: 10 })).status, 400);
+      assert.equal((await req({ category_code: "ropa_nueva", name: "   ", price_bob: 10 })).status, 400);
+      assert.equal((await req({ category_code: "ropa_nueva", name: "X", price_bob: -1 })).status, 400);
+      assert.equal((await req({ category_code: "ropa_nueva", name: "X", price_bob: 10.5 })).status, 400);
+      assert.equal((await req({ category_code: "ropa_nueva", name: "X", price_bob: 10, cost_bob: -2 })).status, 400);
+      assert.equal((await req({ category_code: "ropa_nueva", name: "X", price_bob: 10, variants: "no-lista" })).status, 400);
+      assert.equal((await req({ category_code: "ropa_nueva", name: "X", price_bob: 10, variants: [{ size_label: "99" }] })).status, 400);
+      assert.equal((await req({ category_code: "ropa_nueva", name: "X", price_bob: 10, variants: [null] })).status, 400);
+      // El stock inicial no se aprueba por via comercial: solo inventario.
+      const stockReq = await req({ category_code: "ropa_nueva", name: "X", price_bob: 10, variants: [{ variant_code: "A", stock_qty: -1 }] });
+      assert.equal(stockReq.status, 400);
+      assert.equal(stockReq.json.code, "STOCK_REQUIRES_INVENTORY");
     });
 
     await test("listado y filtros: q, categoria, estado y stock bajo", async () => {
@@ -412,42 +483,59 @@ async function main() {
     group("C. Creacion atomica y rechazo de duplicados");
     await test("SKU duplicado se rechaza 409 sin crear producto", async () => {
       const before = sql.query("SELECT count(*) AS n FROM products")[0].n;
-      const r = await owner.post("/api/products", {
-        category_code: "ropa_nueva", name: "Duplicado SKU", sku: "E3-SKU-001", price_bob: 10,
+      const beforeReq = sql.query("SELECT count(*) AS n FROM approval_requests")[0].n;
+      const r = await owner.post("/api/approvals/requests", {
+        operation_type: "product.create",
+        payload: { category_code: "ropa_nueva", name: "Duplicado SKU", sku: "E3-SKU-001", price_bob: 10 },
+        reason: "SKU duplicado",
       });
       assert.equal(r.status, 409);
       const after = sql.query("SELECT count(*) AS n FROM products")[0].n;
       assert.equal(Number(after), Number(before));
+      assert.equal(Number(sql.query("SELECT count(*) AS n FROM approval_requests")[0].n), Number(beforeReq));
     });
 
-    await test("altas concurrentes con el mismo SKU: una exito y una rechazada, sin duplicados", async () => {
-      const [r1, r2] = await Promise.all([
-        owner.post("/api/products", {
-          category_code: "ropa_nueva", name: "Concurrente A", sku: "E3-RACE-001", price_bob: 20,
-        }),
-        owner.post("/api/products", {
-          category_code: "ropa_nueva", name: "Concurrente B", sku: "E3-RACE-001", price_bob: 20,
-        }),
+    await test("ejecuciones concurrentes de una misma aprobacion: una exito, una rechazada, sin duplicados", async () => {
+      const created = await owner.post("/api/approvals/requests", {
+        operation_type: "product.create", reason: "Concurrente",
+        payload: { category_code: "ropa_nueva", name: "Concurrente A", sku: "E3-RACE-001", price_bob: 20 },
+      });
+      assert.equal(created.status, 201);
+      const reqId = created.json.request.id;
+      const ap = await owner.post(`/api/approvals/requests/${reqId}/approve`, { reason: "Aprobado concurrencia" });
+      assert.equal(ap.status, 200);
+      const [e1, e2] = await Promise.all([
+        exec.post(`/api/approvals/requests/${reqId}/execute`, {}),
+        exec.post(`/api/approvals/requests/${reqId}/execute`, {}),
       ]);
-      assert.deepEqual([r1.status, r2.status].sort(), [201, 409]);
+      assert.deepEqual([e1.status, e2.status].sort(), [200, 409]);
       assert.equal(Number(sql.query("SELECT count(*) AS n FROM products WHERE sku = 'E3-RACE-001'")[0].n), 1);
+      assert.equal(Number(sql.query(`SELECT count(*) AS n FROM approval_executions WHERE request_id = '${reqId}'`)[0].n), 1);
     });
 
     await test("variantes duplicadas o invalidas no dejan producto a medias", async () => {
       const before = sql.query("SELECT count(*) AS n FROM products")[0].n;
       const beforeV = sql.query("SELECT count(*) AS n FROM product_variants")[0].n;
-      const dup = await owner.post("/api/products", {
-        category_code: "ropa_nueva", name: "Var duplicada", sku: "E3-DUP-VAR", price_bob: 10,
-        variants: [{ variant_code: "MISMO" }, { variant_code: "MISMO" }],
+      const beforeReq = sql.query("SELECT count(*) AS n FROM approval_requests")[0].n;
+      const dup = await owner.post("/api/approvals/requests", {
+        operation_type: "product.create", reason: "Variante duplicada",
+        payload: {
+          category_code: "ropa_nueva", name: "Var duplicada", sku: "E3-DUP-VAR", price_bob: 10,
+          variants: [{ variant_code: "MISMO" }, { variant_code: "MISMO" }],
+        },
       });
       assert.equal(dup.status, 409);
-      const invalid = await owner.post("/api/products", {
-        category_code: "ropa_nueva", name: "Var invalida", sku: "E3-INV-VAR", price_bob: 10,
-        variants: [{ size_label: "4", variant_code: "OK-4" }, { size_label: "99", variant_code: "BAD" }],
+      const invalid = await owner.post("/api/approvals/requests", {
+        operation_type: "product.create", reason: "Variante invalida",
+        payload: {
+          category_code: "ropa_nueva", name: "Var invalida", sku: "E3-INV-VAR", price_bob: 10,
+          variants: [{ size_label: "4", variant_code: "OK-4" }, { size_label: "99", variant_code: "BAD" }],
+        },
       });
       assert.equal(invalid.status, 400);
       assert.equal(Number(sql.query("SELECT count(*) AS n FROM products")[0].n), Number(before));
       assert.equal(Number(sql.query("SELECT count(*) AS n FROM product_variants")[0].n), Number(beforeV));
+      assert.equal(Number(sql.query("SELECT count(*) AS n FROM approval_requests")[0].n), Number(beforeReq));
       assert.equal(Number(sql.query("SELECT count(*) AS n FROM products WHERE sku IN ('E3-DUP-VAR','E3-INV-VAR')")[0].n), 0);
     });
 
@@ -466,26 +554,44 @@ async function main() {
     });
 
     group("D. Edicion controlada de producto");
-    await test("PATCH actualiza precio, costo, nombre y estado; audita antes/despues", async () => {
-      const r = await owner.patch(`/api/products/${p1.id}`, {
-        name: "Conjunto E3 Nino Editado",
-        price_bob: 150,
-        cost_bob: 80,
-        status: "archived",
+    await test("cambio ordinario directo (nombre) funciona; precio/costo/estado requieren aprobacion", async () => {
+      // Ordinario: sigue funcionando con products.write.
+      const ordinary = await owner.patch(`/api/products/${p1.id}`, { name: "Conjunto E3 Nino Editado" });
+      assert.equal(ordinary.status, 200);
+      assert.equal(ordinary.json.product.name, "Conjunto E3 Nino Editado");
+
+      // Intento directo sensible: rechazado 409 APPROVAL_REQUIRED sin mutar.
+      const direct = await owner.patch(`/api/products/${p1.id}`, { price_bob: 150, cost_bob: 80, status: "archived" });
+      assert.equal(direct.status, 409);
+      assert.equal(direct.json.code, "APPROVAL_REQUIRED");
+      const unchanged = sql.query(`SELECT name, price_bob, cost_bob, status FROM products WHERE id = '${p1.id}'`)[0];
+      assert.equal(unchanged.name, "Conjunto E3 Nino Editado");
+      assert.equal(Number(unchanged.price_bob), 120);
+      assert.equal(Number(unchanged.cost_bob), 70);
+      assert.equal(unchanged.status, "active");
+
+      // Via aprobacion previa + doble control.
+      const run = await submitAndRun({
+        operation_type: "product.update",
+        target_id: p1.id,
+        payload: { price_bob: 150, cost_bob: 80, status: "archived" },
       });
-      assert.equal(r.status, 200);
-      assert.equal(r.json.product.name, "Conjunto E3 Nino Editado");
-      assert.equal(r.json.product.price_bob, 150);
-      assert.equal(r.json.product.cost_bob, 80);
-      assert.equal(r.json.product.margin_bob, 70);
-      assert.equal(r.json.product.status, "archived");
+      assert.equal(run.created.status, 201);
+      assert.equal(run.ap.status, 200);
+      assert.equal(run.ex.status, 200);
+      const detail = await owner.get(`/api/products/${p1.id}`);
+      assert.equal(detail.json.product.name, "Conjunto E3 Nino Editado");
+      assert.equal(detail.json.product.price_bob, 150);
+      assert.equal(detail.json.product.cost_bob, 80);
+      assert.equal(detail.json.product.margin_bob, 70);
+      assert.equal(detail.json.product.status, "archived");
       const logs = sql.query(`SELECT before_json, after_json FROM audit_logs WHERE action = 'product.update' AND entity_id = '${p1.id}' ORDER BY created_at DESC LIMIT 1`);
       assert.equal(logs.length, 1);
       const before = parseJson(logs[0].before_json);
       const after = parseJson(logs[0].after_json);
       assert.equal(before.price_bob, 120);
       assert.equal(before.cost_bob, 70);
-      assert.equal(before.name, "Conjunto E3 Nino");
+      assert.equal(before.name, "Conjunto E3 Nino Editado");
       assert.equal(after.price_bob, 150);
       assert.equal(after.cost_bob, 80);
       assert.equal(after.name, "Conjunto E3 Nino Editado");
@@ -493,13 +599,24 @@ async function main() {
       assert.ok(after.changed_fields.includes("price_bob"));
     });
 
-    await test("PATCH rechaza SKU duplicado, estado invalido, precio negativo y categoria invalida", async () => {
+    await test("PATCH rechaza SKU duplicado, categoria invalida; sensibles validados en la solicitud", async () => {
       assert.equal((await owner.patch(`/api/products/${p1.id}`, { sku: "E3-PLU-001" })).status, 409);
       const row = sql.query(`SELECT sku FROM products WHERE id = '${p1.id}'`)[0];
       assert.equal(row.sku, "E3-SKU-001");
-      assert.equal((await owner.patch(`/api/products/${p1.id}`, { status: "borrado" })).status, 400);
-      assert.equal((await owner.patch(`/api/products/${p1.id}`, { price_bob: -5 })).status, 400);
-      assert.equal((await owner.patch(`/api/products/${p1.id}`, { cost_bob: -1 })).status, 400);
+      // Directos con campos sensibles: siempre 409 APPROVAL_REQUIRED.
+      for (const body of [{ status: "borrado" }, { price_bob: -5 }, { cost_bob: -1 }]) {
+        const r = await owner.patch(`/api/products/${p1.id}`, body);
+        assert.equal(r.status, 409);
+        assert.equal(r.json.code, "APPROVAL_REQUIRED");
+      }
+      // Validacion real al crear la solicitud.
+      const req = (payload) => owner.post("/api/approvals/requests", {
+        operation_type: "product.update", target_id: p1.id, payload, reason: "Validacion E3",
+      });
+      assert.equal((await req({ status: "borrado" })).status, 400);
+      assert.equal((await req({ price_bob: -5 })).status, 400);
+      assert.equal((await req({ cost_bob: -1 })).status, 400);
+      assert.equal((await req({ name: "No es sensible" })).status, 400);
       assert.equal((await owner.patch(`/api/products/${p1.id}`, { category_code: "no_existe" })).status, 400);
       assert.equal((await owner.patch("/api/products/prd_inexistente", { name: "X" })).status, 404);
     });
@@ -519,41 +636,69 @@ async function main() {
     });
 
     group("E. Variantes y atributos comerciales");
-    await test("alta de variante valida duplicado y talla; auditoria", async () => {
-      const dup = await owner.post(`/api/products/${p1.id}/variants`, { size_label: "4", color: "Rojo", variant_code: "4-RJ" });
-      assert.equal(dup.status, 409);
-      const badSize = await owner.post(`/api/products/${p1.id}/variants`, { size_label: "99" });
-      assert.equal(badSize.status, 400);
-      assert.equal((await owner.post("/api/products/prd_inexistente/variants", { size_label: "4" })).status, 404);
-      const created = await owner.post(`/api/products/${p1.id}/variants`, {
-        size_label: "8", color: "Verde", variant_code: "8-vr", min_stock: 2,
+    await test("alta de variante requiere aprobacion; valida duplicado y talla; auditoria", async () => {
+      const direct = await owner.post(`/api/products/${p1.id}/variants`, { size_label: "8", variant_code: "8-VR" });
+      assert.equal(direct.status, 409);
+      assert.equal(direct.json.code, "APPROVAL_REQUIRED");
+      const req = (target, payload) => owner.post("/api/approvals/requests", {
+        operation_type: "variant.create", target_id: target, payload, reason: "Alta variante E3",
       });
-      assert.equal(created.status, 201);
-      assert.equal(created.json.variant.variant_code, "8-VR");
-      assert.equal(created.json.variant.stock_qty, 0);
-      assert.equal(created.json.variant.min_stock, 2);
-      const logs = sql.query(`SELECT after_json FROM audit_logs WHERE action = 'variant.create' AND entity_id = '${created.json.variant.id}'`);
+      assert.equal((await req(p1.id, { size_label: "4", color: "Rojo", variant_code: "4-RJ" })).status, 409);
+      assert.equal((await req(p1.id, { size_label: "99" })).status, 400);
+      assert.equal((await req("prd_inexistente", { size_label: "4" })).status, 404);
+      const run = await submitAndRun({
+        operation_type: "variant.create",
+        target_id: p1.id,
+        payload: { size_label: "8", color: "Verde", variant_code: "8-vr", min_stock: 2 },
+      });
+      assert.equal(run.created.status, 201);
+      assert.equal(run.ap.status, 200);
+      assert.equal(run.ex.status, 200);
+      const variantId = run.ex.json.result.entity_id;
+      const row = sql.query(`SELECT * FROM product_variants WHERE id = '${variantId}'`)[0];
+      assert.equal(row.variant_code, "8-VR");
+      assert.equal(Number(row.stock_qty), 0);
+      assert.equal(Number(row.min_stock), 2);
+      assert.equal(Number(row.active), 1);
+      const logs = sql.query(`SELECT after_json FROM audit_logs WHERE action = 'variant.create' AND entity_id = '${variantId}'`);
       assert.equal(logs.length, 1);
       assert.equal(parseJson(logs[0].after_json).variant_code, "8-VR");
     });
 
-    await test("PATCH variante edita talla, color, minimo, codigo y activo; stock intacto", async () => {
-      const r = await owner.patch(`/api/variants/${v1.id}`, {
-        size_label: "5", color: "Rojo Claro", min_stock: 3, active: false, variant_code: "5-rc",
+    await test("PATCH variante: ordinarios directos; min_stock/active via aprobacion; stock intacto", async () => {
+      const ordinary = await owner.patch(`/api/variants/${v1.id}`, {
+        size_label: "5", color: "Rojo Claro", variant_code: "5-rc",
       });
-      assert.equal(r.status, 200);
-      assert.equal(r.json.variant.size_label, "5");
-      assert.equal(r.json.variant.color, "Rojo Claro");
-      assert.equal(r.json.variant.min_stock, 3);
-      assert.equal(r.json.variant.active, 0);
-      assert.equal(r.json.variant.variant_code, "5-RC");
-      assert.equal(r.json.variant.stock_qty, 0);
+      assert.equal(ordinary.status, 200);
+      assert.equal(ordinary.json.variant.variant_code, "5-RC");
+      const direct = await owner.patch(`/api/variants/${v1.id}`, { min_stock: 3, active: false });
+      assert.equal(direct.status, 409);
+      assert.equal(direct.json.code, "APPROVAL_REQUIRED");
+      const unchanged = sql.query(`SELECT min_stock, active FROM product_variants WHERE id = '${v1.id}'`)[0];
+      assert.equal(Number(unchanged.min_stock), 1);
+      assert.equal(Number(unchanged.active), 1);
+
+      const run = await submitAndRun({
+        operation_type: "variant.update",
+        target_id: v1.id,
+        payload: { min_stock: 3, active: false },
+      });
+      assert.equal(run.created.status, 201);
+      assert.equal(run.ap.status, 200);
+      assert.equal(run.ex.status, 200);
+      const row = sql.query(`SELECT * FROM product_variants WHERE id = '${v1.id}'`)[0];
+      assert.equal(row.size_label, "5");
+      assert.equal(row.color, "Rojo Claro");
+      assert.equal(Number(row.min_stock), 3);
+      assert.equal(Number(row.active), 0);
+      assert.equal(row.variant_code, "5-RC");
+      assert.equal(Number(row.stock_qty), 0);
       const logs = sql.query(`SELECT before_json, after_json FROM audit_logs WHERE action = 'variant.update' AND entity_id = '${v1.id}' ORDER BY created_at DESC LIMIT 1`);
       assert.equal(logs.length, 1);
       const before = parseJson(logs[0].before_json);
       const after = parseJson(logs[0].after_json);
-      assert.equal(before.variant_code, "4-RJ");
-      assert.equal(before.color, "Rojo");
+      assert.equal(before.variant_code, "5-RC");
+      assert.equal(before.color, "Rojo Claro");
       assert.equal(before.min_stock, 1);
       assert.equal(after.variant_code, "5-RC");
       assert.equal(after.color, "Rojo Claro");
@@ -562,12 +707,23 @@ async function main() {
       assert.equal(Number(sql.query("SELECT count(*) AS n FROM inventory_movements")[0].n), 0);
     });
 
-    await test("PATCH variante rechaza stock_qty, product_id, codigo duplicado, activo/talla invalidos", async () => {
+    await test("PATCH variante rechaza stock_qty, product_id, codigo duplicado; sensibles validados en solicitud", async () => {
       assert.equal((await owner.patch(`/api/variants/${v1.id}`, { stock_qty: 99 })).status, 400);
       assert.equal((await owner.patch(`/api/variants/${v1.id}`, { product_id: p2.id })).status, 400);
       assert.equal((await owner.patch(`/api/variants/${v1.id}`, { variant_code: "6-AZ" })).status, 409);
-      assert.equal((await owner.patch(`/api/variants/${v1.id}`, { active: "si" })).status, 400);
-      assert.equal((await owner.patch(`/api/variants/${v1.id}`, { min_stock: -1 })).status, 400);
+      // Directos sensibles: 409 APPROVAL_REQUIRED.
+      for (const body of [{ active: "si" }, { min_stock: -1 }]) {
+        const r = await owner.patch(`/api/variants/${v1.id}`, body);
+        assert.equal(r.status, 409);
+        assert.equal(r.json.code, "APPROVAL_REQUIRED");
+      }
+      // Validacion en la solicitud.
+      const req = (payload) => owner.post("/api/approvals/requests", {
+        operation_type: "variant.update", target_id: v1.id, payload, reason: "Validacion variante E3",
+      });
+      assert.equal((await req({ active: "si" })).status, 400);
+      assert.equal((await req({ min_stock: -1 })).status, 400);
+      assert.equal((await req({ color: "No sensible" })).status, 400);
       assert.equal((await owner.patch(`/api/variants/${v1.id}`, { size_label: "99" })).status, 400);
       assert.equal((await owner.patch("/api/variants/var_inexistente", { color: "X" })).status, 404);
       const row = sql.query(`SELECT stock_qty, variant_code FROM product_variants WHERE id = '${v1.id}'`)[0];
@@ -619,18 +775,22 @@ async function main() {
       const all = JSON.stringify(sql.query("SELECT before_json, after_json, metadata_json FROM audit_logs"));
       for (const s of secrets) assert.ok(!all.includes(s));
       assert.ok(!/password_hash|mfa_secret|token_hash/.test(all));
-      const actor = sql.query(`SELECT count(*) AS n FROM audit_logs WHERE action = 'product.update' AND actor_user_id = '${ownerId}'`)[0];
+      const actor = sql.query(`SELECT count(*) AS n FROM audit_logs WHERE action = 'product.update' AND actor_user_id = '${execId}'`)[0];
       assert.ok(Number(actor.n) >= 1);
+      const approvalActions = sql.query("SELECT DISTINCT action FROM audit_logs WHERE action LIKE 'approval.%'").map((r) => r.action);
+      for (const expected of ["approval.request", "approval.approve", "approval.execute"]) {
+        assert.ok(approvalActions.includes(expected), `falta auditoria ${expected}`);
+      }
     });
 
     group("G. Integridad, alcance y limites");
-    await test("integridad SQLite, llaves foraneas y migraciones 0001-0007", async () => {
+    await test("integridad SQLite, llaves foraneas y migraciones 0001-0008", async () => {
       const db = new DatabaseSync(findSqliteFile(devDir));
       try {
         assert.equal(db.prepare("PRAGMA integrity_check").all()[0]?.integrity_check, "ok");
         assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
         const names = db.prepare("SELECT name FROM d1_migrations ORDER BY name").all().map((r) => r.name);
-        for (let i = 1; i <= 7; i++) assert.ok(names.some((n) => n.startsWith(`000${i}_`)));
+        for (let i = 1; i <= 8; i++) assert.ok(names.some((n) => n.startsWith(`000${i}_`)));
       } finally {
         db.close();
       }

@@ -10,6 +10,7 @@ import type { Tone } from "./format";
 import Dashboard from "./modules/Dashboard";
 import Customers from "./modules/Customers";
 import Catalog from "./modules/Catalog";
+import Approvals from "./modules/Approvals";
 import Sales from "./modules/Sales";
 import Cash from "./modules/Cash";
 import Reports from "./modules/Reports";
@@ -18,7 +19,7 @@ import Notifications from "./modules/Notifications";
 import Settings from "./modules/Settings";
 import Portal from "./modules/Portal";
 
-type ModuleId = "dashboard" | "customers" | "catalog" | "sales" | "cash" | "reports" | "club" | "notifications" | "settings";
+type ModuleId = "dashboard" | "customers" | "catalog" | "approvals" | "sales" | "cash" | "reports" | "club" | "notifications" | "settings";
 type ThemeMode = "light" | "dark" | "system";
 type ResolvedTheme = "light" | "dark";
 type ToastState = { id: number; message: string; tone: Tone };
@@ -29,6 +30,7 @@ const NAV_ITEMS: { id: ModuleId; label: string; icon: string; permission?: strin
   { id: "dashboard", label: "Inicio", icon: "home" },
   { id: "customers", label: "Clientes", icon: "customers", permission: "customers.read" },
   { id: "catalog", label: "Catálogo", icon: "catalog", permission: "products.read" },
+  { id: "approvals", label: "Aprobaciones", icon: "check", permission: "products.read" },
   { id: "sales", label: "Ventas", icon: "orders", permission: "sales.read" },
   { id: "cash", label: "Caja", icon: "cash", permission: "cash.read" },
   { id: "reports", label: "Reportes", icon: "reports", permission: "reports.read" },
@@ -1270,6 +1272,7 @@ export default function App() {
           )}
           {currentId === "customers" && <Customers {...moduleProps} />}
           {currentId === "catalog" && <Catalog {...moduleProps} />}
+          {currentId === "approvals" && <Approvals {...moduleProps} />}
           {currentId === "sales" && <Sales {...moduleProps} />}
           {currentId === "cash" && <Cash {...moduleProps} />}
           {currentId === "reports" && <Reports />}
