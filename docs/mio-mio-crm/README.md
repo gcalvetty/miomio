@@ -1,7 +1,7 @@
 # Paquete documental MÍO MÍO CRM
 
-**Versión documental:** 1.10\
-**Última actualización:** 31 de diciembre de 2026\
+**Versión documental:** 1.11\
+**Última actualización:** 1 de enero de 2027\
 **Estado:** documentación reconstruida y conciliada con la evidencia
 disponible. No representa auditoría independiente ni autorización de
 despliegue. La versión 1.4 incorporó el estado y la evidencia de E2
@@ -642,3 +642,48 @@ cuentas ni proveedores; no modifica la tienda pública, Intelligence Lab,
 `PROPUESTA_CONTRATO_CATALOGO_CSV_JSON.md`, el Plan Maestro local ni los
 informes históricos; no ejecuta builds, pruebas funcionales ni
 despliegues, no inicia E4/E5 y no implementa funcionalidad alguna.
+
+## Implementación local F1.2-RBAC-IMPL-01 --- doble control (actualización 1.11, 01/01/2027)
+
+**Estado:** implementación local y pruebas aisladas superadas; no
+desplegada, no aplicada a bases persistentes y no declarada lista para
+producción. Consolida la traducción técnica de las decisiones ya
+aprobadas en F1.2 (cambios sensibles y doble control); no modifica el
+estado de D-05, D-03.12, D-16, D-18, D-29 ni D-30, no asigna `catalog.*`
+y mantiene la matriz F1.2-CATALOG-RBAC-04 como propuesta no aprobada.
+
+-   **Cambios de código:** migración nueva no destructiva
+    `crm/migrations/0008_rbac_double_control.sql`; módulo
+    `crm/worker/src/approvals.ts`; endurecimiento de `catalog.ts`
+    (`409 APPROVAL_REQUIRED` en altas sensibles); trazabilidad
+    `audit.read` en `misc.ts`; ajustes en `util.ts`, `auth.ts` e
+    `index.ts`; UI de aprobaciones y adaptación de catálogo en
+    `crm/web/src`; pruebas nuevas `crm/tests/f12/double-control.test.mjs`
+    y adaptación de `crm/tests/e3/catalog-e3.test.mjs`.
+-   **Flujo:** aprobación previa por `owner` activo con MFA verificada;
+    ejecución por otro usuario activo con `products.write`; sin
+    autoejecución; sin caducidad automática en MVP; cancelación manual con
+    motivo; verificación de hash y del estado actual del objeto antes de
+    ejecutar; estados `pending`, `approved`, `rejected`, `cancelled`,
+    `executed` sin reactivación ni reejecución. Stock inicial fuera de la
+    aprobación comercial, solo por inventario (`inventory.write`).
+-   **Atomicidad y auditoría:** transición, mutación y eventos
+    `approval.request|approve|reject|cancel|execute` + evento de catálogo
+    en un batch D1 con guarda condicional (`approval_guard`); fallo de
+    auditoría o mutación revierte todo; append-only por triggers; sin
+    secretos; `/api/audit` registra `audit.read`.
+-   **Evidencia de pruebas (solo D1 temporal aislada, datos ficticios):**
+    F12 doble control 24/24 PASS (22 pruebas obligatorias 1–22 + 2 de
+    preparación); E2 regresión RBAC/jerarquía/auditoría 78/78 PASS; E3
+    catálogo adaptado al flujo de aprobación 28/28 PASS; build y lint de
+    `crm/web` sin errores; migración `0008` aplicada correctamente en D1
+    temporal aislada.
+-   **Migraciones persistentes:** `0008_rbac_double_control.sql` no se
+    aplicó a las D1 locales persistentes de desarrollo o pruebas ni a
+    ninguna base remota; la tabla histórica de la sección "Estado de
+    migraciones" (28/12/2026) permanece como registro de esa verificación.
+-   **Fuera de alcance:** importación/exportación, permisos `catalog.*`,
+    RBAC configurable, suplencia, doble control de inventario/usuarios/
+    configuración, tienda pública, Intelligence Lab, D1/R2/Cloudflare
+    productivos, dominios, secretos, cuentas, proveedores, despliegues y
+    exposición pública; no se inició E4.

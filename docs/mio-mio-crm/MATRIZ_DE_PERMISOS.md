@@ -1,7 +1,7 @@
 # Matriz de permisos --- MÍO MÍO CRM
 
-**Versión:** 1.8\
-**Última actualización:** 31 de diciembre de 2026\
+**Versión:** 1.9\
+**Última actualización:** 1 de enero de 2027\
 **Estado:** matriz de gobierno documental. Los permisos del módulo de
 entregas y del catálogo ya están implementados técnicamente y
 verificados; los demás dominios requieren traducción a permisos técnicos
@@ -455,3 +455,54 @@ Esta consolidación no autoriza implementar permisos, endpoints, UI,
 migraciones ni pruebas, ni modifica código, RBAC, D1, R2, Cloudflare,
 dominios, secretos, cuentas o proveedores. No inicia E4, E5 ni etapas
 posteriores.
+
+## 12. Implementación local F1.2-RBAC-IMPL-01 --- doble control (01/01/2027)
+
+**Actualización documental 1.9 (01/01/2027).** Registra la traducción
+técnica local ya implementada de la política aprobada en la sección 11
+(cambios sensibles y doble control). No cambia la matriz de roles ni
+aprueba asignaciones pendientes.
+
+### 12.1 Permisos y autoridad del flujo de aprobaciones
+
+El flujo no crea códigos de permiso nuevos: reutiliza los permisos
+existentes y la autoridad comercial del propietario (D-18).
+
+| Acción / endpoint | Autorización requerida (backend) |
+| --- | --- |
+| `POST /api/approvals/requests` | Usuario activo con `products.write` |
+| `GET /api/approvals/requests` y `/api/approvals/requests/:id` | `products.read` |
+| `POST /api/approvals/requests/:id/approve` | Solo `owner` activo con MFA activada (`mfa_enabled`) y sesión con MFA verificada; no es un permiso RBAC nuevo. `superadmin`, `admin_general` y `sales_staff` reciben 403 |
+| `POST /api/approvals/requests/:id/reject` | Igual que aprobar (solo `owner` activo con MFA verificada) |
+| `POST /api/approvals/requests/:id/cancel` | Solicitante o `owner`; requiere `products.read` |
+| `POST /api/approvals/requests/:id/execute` | Usuario activo con `products.write` distinto por `user_id` del aprobador; el propio aprobador recibe 403 |
+| `GET /api/audit` | `audit.read` (sin cambio); ahora registra además el evento de trazabilidad `audit.read` |
+
+La autoridad de aprobación comercial deriva de la identidad `owner` con
+MFA, no de `superadmin` ni de `admin_general`. Si no hay `owner`
+disponible, las solicitudes quedan pendientes; no hay suplencia ni
+excepciones automáticas.
+
+### 12.2 Separación respecto de la matriz y de `catalog.*`
+
+-   La matriz de F1.2-CATALOG-RBAC-04 sigue siendo una propuesta no
+    aprobada y no se modifica.
+-   `catalog.import`, `catalog.import.review`, `catalog.import.approve` y
+    `catalog.export` conservan su estado documental previo: los tres
+    primeros sin asignación aprobada ni implementación; `catalog.export`
+    con política conceptual de exportación aprobada para `owner` y sin
+    implementación. No se añadieron a la base de datos ni a ningún rol.
+-   Los cambios ordinarios de producto (categoría, nombre, SKU,
+    descripción) y variante (talla, color) siguen directos con
+    `products.write`; el stock (entradas, salidas, ajustes) sigue en el
+    circuito independiente con `inventory.write` y sin doble control
+    general.
+-   Los cambios sensibles (precio, costo, estado comercial del producto,
+    `min_stock`, `active` de variante y creación de productos/variantes)
+    rechazan el intento directo con `409 APPROVAL_REQUIRED` y exigen
+    solicitud aprobada y ejecutada por otro usuario. El stock inicial no
+    forma parte de la aprobación comercial: se registra únicamente con
+    movimientos de inventario.
+-   No se otorgaron privilegios nuevos, no se modificó la matriz de roles
+    ni se tocó la tienda pública, Intelligence Lab, D1/R2/Cloudflare
+    productivos, dominios, secretos, cuentas o proveedores.

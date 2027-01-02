@@ -1,7 +1,7 @@
 # Guía de trabajo para OpenCode --- MÍO MÍO CRM
 
-**Versión:** 1.10\
-**Última actualización:** 31 de diciembre de 2026\
+**Versión:** 1.11\
+**Última actualización:** 1 de enero de 2027\
 **Uso:** guía de operación futura. No autoriza ejecutar cambios por sí
 misma. La versión 1.6 registró la aprobación documental de D-03.1 a
 D-03.12 y remitió al contrato consolidado
@@ -745,3 +745,49 @@ de la Fase 1.2 (detalle en `REGISTRO_DE_DECISIONES.md`, sección 13).
     Worker, frontend, backend ni migraciones, ni tocar D1, R2, Cloudflare,
     dominios, secretos, cuentas o proveedores; no modifica la tienda
     pública ni Intelligence Lab; no inicia E4/E5.
+
+## Implementación local F1.2-RBAC-IMPL-01 --- doble control (actualización 1.11, 01/01/2027)
+
+**Estado:** implementado y probado localmente; no desplegado ni listo para
+producción. Traduce a código local la política de cambios sensibles y
+doble control aprobada en F1.2 (secciones anteriores); no crea decisiones
+comerciales nuevas ni cambia el estado de `catalog.*`, D-05, D-16, D-18,
+D-29 o D-30. La matriz F1.2-CATALOG-RBAC-04 sigue siendo propuesta no
+aprobada.
+
+-   **Alcance técnico:** migración `0008_rbac_double_control.sql` (tablas
+    `approval_requests`, `approval_decisions`, `approval_executions`,
+    triggers append-only/transición e inmutabilidad, tabla técnica
+    `approval_guard`); módulo `crm/worker/src/approvals.ts`; rutas
+    `/api/approvals` montadas en `index.ts`; endurecimiento de
+    `catalog.ts`; trazabilidad `audit.read` en `misc.ts`; UI mínima de
+    aprobaciones y adaptación de `Catalog.tsx`.
+-   **Autoridad y permisos:** aprobar/rechazar solo `owner` activo con MFA
+    verificada (sin permiso nuevo); crear y ejecutar con `products.write`
+    (ejecutor distinto del aprobador); consultar y cancelar según
+    `products.read` (cancelar: solicitante u `owner`). `superadmin`,
+    `admin_general` y `sales_staff` no aprueban.
+-   **Cambios sensibles:** `price_bob`, `cost_bob`, `status` de producto;
+    `min_stock`, `active` de variante; altas de producto y variante. Los
+    intentos directos devuelven `409 APPROVAL_REQUIRED`. Campos ordinarios
+    siguen directos con `products.write`; stock inicial solo por
+    `inventory.write` (sin doble control general de inventario).
+-   **Flujo:** solicitud `pending` → decisión `approved`/`rejected`
+    (owner+MFA) → ejecución por otro usuario con `products.write` →
+    `executed`; cancelación manual (`pending`/`approved`) con motivo;
+    `rejected`/`cancelled`/`executed` no se reactivan. Sin caducidad
+    automática en MVP. La ejecución usa solo el payload persistido
+    aprobado, verifica hash y estado actual del objeto y no es reutilizable.
+-   **Atomicidad y auditoría:** batch D1 con guarda condicional; eventos
+    `approval.request|approve|reject|cancel|execute` + evento de catálogo
+    en `audit_logs` con `request_id`; fallo de auditoría o mutación revierte
+    todo. `/api/audit` registra `audit.read`. Sin secretos.
+-   **Pruebas locales (D1 temporal aislada):**
+    `node crm/tests/f12/double-control.test.mjs` (24/24 PASS, pruebas
+    obligatorias 1–22 + preparación); `node crm/tests/e2/security-e2.test.mjs`
+    (78/78 PASS); `node crm/tests/e3/catalog-e3.test.mjs` (28/28 PASS);
+    `npm run build` y `npm run lint` en `crm/web` sin errores.
+-   **Límites:** no aplica `0008` a D1 persistente/remota, no despliega, no
+    toca producción, tienda pública ni Intelligence Lab; no implementa
+    importación/exportación, `catalog.*`, RBAC configurable, suplencia ni
+    E4/E5. Cualquier avance posterior requiere autorización específica.

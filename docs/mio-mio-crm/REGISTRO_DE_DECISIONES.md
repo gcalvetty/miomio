@@ -1,7 +1,7 @@
 # Registro de decisiones --- MÍO MÍO CRM
 
-**Versión:** 1.10\
-**Última actualización:** 31 de diciembre de 2026\
+**Versión:** 1.11\
+**Última actualización:** 1 de enero de 2027\
 **Base:** decisiones recuperadas del historial y Plan Maestro V1.4.1.\
 **Regla:** una decisión antigua pendiente puede quedar resuelta por una
 aprobación posterior demostrable; no se reescribe la historia del
@@ -875,3 +875,85 @@ Esta consolidación no autoriza implementar funcionalidades, modificar
 código, Worker, frontend, backend ni migraciones, ni tocar D1, R2,
 Cloudflare, dominios, secretos, cuentas o proveedores. No inicia E4, E5
 ni etapas posteriores y no modifica la tienda pública ni Intelligence Lab.
+
+## 14. Implementación local F1.2-RBAC-IMPL-01 --- doble control (01/01/2027)
+
+**Actualización documental 1.11 (01/01/2027).** Registra la implementación
+técnica local autorizada de la política de cambios sensibles y doble
+control ya aprobada en las secciones 13.3, 13.4 y 13.5, sin crear
+decisiones comerciales nuevas ni modificar el estado de las decisiones
+existentes.
+
+### 14.1 Decisiones vigentes (sin cambio)
+
+Siguen vigentes las decisiones aprobadas en F1.2 (sección 13): D-05
+Alternativa C; D-03.12 con `catalog.import`, `catalog.import.review`,
+`catalog.import.approve` y `catalog.export` como códigos aprobados y
+asignación de los tres primeros pendiente de aprobación expresa; política
+aprobada de cambios sensibles; doble control aprobado; D-18 con autoridad
+técnica y comercial separadas; D-16 como recomendación técnica; D-29 con
+controles de auditoría consolidados y revisión jurídica/de privacidad
+pendiente. La matriz de F1.2-CATALOG-RBAC-04 sigue siendo propuesta no
+aprobada. Esta implementación no asigna `catalog.*` a ningún rol ni
+modifica la matriz de roles. Importación/exportación, suplencia, RBAC
+configurable y doble control de inventario/usuarios/configuración quedan
+fuera de alcance.
+
+### 14.2 Detalles técnicos implementados (no son nuevas decisiones)
+
+-   **Migración `0008_rbac_double_control.sql`:** tablas
+    `approval_requests`, `approval_decisions` y `approval_executions`
+    separadas, con unicidad por solicitud, integridad referencial,
+    restricciones de estado/operación/objetivo y triggers append-only e
+    inmutabilidad; tabla técnica `approval_guard` para la guarda
+    transaccional del batch D1. Aplicada solo en D1 temporal aislada de
+    pruebas; no aplicada a D1 persistente ni remota.
+-   **Autoridad de aprobación:** solo `owner` activo con
+    `mfa_enabled = true` y sesión con MFA verificada puede aprobar o
+    rechazar; `superadmin`, `admin_general` y `sales_staff` reciben 403
+    `OWNER_APPROVAL_REQUIRED`. No se introduce un permiso nuevo de
+    aprobación. Sin `owner` disponible las solicitudes quedan `pending`.
+-   **Ejecución:** usuario activo con `products.write` distinto por
+    `user_id` del aprobador; el aprobador no puede autoejecutar
+    (`403 SELF_EXECUTION_FORBIDDEN`). El solicitante puede ser el mismo
+    que aprueba o ejecuta; no se exigen tres personas.
+-   **Cobertura de cambios sensibles:** precio (`price_bob`), costo
+    (`cost_bob`) y estado de producto; `min_stock` y `active` de variante;
+    creación de productos y variantes. Los intentos directos reciben
+    `409 APPROVAL_REQUIRED`. Campos ordinarios siguen directos con
+    `products.write`. El stock inicial no se aprueba por vía comercial:
+    solo se gestiona con movimientos e `inventory.write`.
+-   **Integridad:** hash canónico encadena operación, objetivo, payload y
+    hash del estado previo; la ejecución usa solo el payload persistido
+    aprobado e ignora cualquier payload nuevo del cliente; si el objeto
+    cambió tras la aprobación se rechaza con `409 APPROVAL_OBJECT_CHANGED`
+    y si el payload persistido no coincide con el hash, con
+    `409 APPROVAL_TAMPERED`. La aprobación no es reutilizable y la
+    solicitud ejecutada no se reejecuta.
+-   **Estados:** `pending`, `approved`, `rejected`, `cancelled`,
+    `executed`; rechazada o cancelada no se reactivan. Sin caducidad
+    automática en el MVP; cancelación manual con identidad, fecha, hora y
+    motivo.
+-   **Atomicidad y auditoría:** cada transición (solicitud, aprobación,
+    rechazo, cancelación, ejecución) y la mutación comercial se confirman
+    en un único batch D1 con guarda condicional; eventos separados
+    `approval.request`, `approval.approve`, `approval.reject`,
+    `approval.cancel`, `approval.execute` más evento de catálogo en
+    `audit_logs` con `request_id`. Un fallo de auditoría o mutación revierte
+    todo el batch (fail-closed). Los eventos de ejecución identifican
+    aprobador y ejecutor por separado. Se añadió trazabilidad `audit.read`
+    a las consultas de `/api/audit`; sin secretos.
+-   **Interfaz:** catálogo informa la aprobación requerida y prepara
+    solicitudes; módulo de aprobaciones muestra valores actuales y
+    propuestos, motivo, identidad y fecha/hora de decisión/ejecución, y
+    solo ofrece acciones autorizadas según rol, MFA, permiso y separación
+    aprobador-ejecutor.
+
+### 14.3 Alcance y límites
+
+Implementación y pruebas exclusivamente locales (worker local, D1
+temporal aislada, frontend local). No se tocaron D1/R2/Cloudflare
+productivos, dominios, secretos, cuentas, proveedores, tienda pública ni
+Intelligence Lab; no se inició E4, importación/exportación ni despliegue
+alguno. El estado de los códigos `catalog.*` y de la matriz propuesta no
+cambia. Evidencia de pruebas en `README.md` (actualización 1.11).

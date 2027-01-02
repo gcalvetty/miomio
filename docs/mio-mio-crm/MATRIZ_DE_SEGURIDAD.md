@@ -1,7 +1,7 @@
 # Matriz de seguridad --- MÍO MÍO CRM
 
-**Versión:** 1.9\
-**Última actualización:** 31 de diciembre de 2026\
+**Versión:** 1.10\
+**Última actualización:** 1 de enero de 2027\
 **Alcance:** reglas 067--116.\
 **Estado:** matriz documental; no acredita auditoría independiente ni
 implementación en producción. La sección 5 incorpora controles,
@@ -771,3 +771,72 @@ Esta consolidación no autoriza implementar funcionalidades, modificar
 código, Worker, frontend, backend ni migraciones, ni tocar D1, R2,
 Cloudflare, dominios, secretos, cuentas o proveedores. No inicia E4, E5 ni
 etapas posteriores y no modifica la tienda pública ni Intelligence Lab.
+
+## 11. Implementación local F1.2-RBAC-IMPL-01 --- controles verificados (01/01/2027)
+
+**Actualización documental 1.10 (01/01/2027).** Registra los controles
+técnicos locales implementados para los cambios sensibles y el doble
+control ya aprobados en la sección 10. No constituye auditoría
+independiente ni acreditación productiva; D-29 sigue abierta en sus
+aspectos jurídicos y de privacidad.
+
+### 11.1 Controles implementados y verificados localmente
+
+-   **Denegación por defecto y autorización en backend:** las rutas de
+    aprobaciones exigen sesión activa (`401` sin autenticación) y validan
+    en servidor permiso `products.write`/`products.read` y autoridad
+    `owner` activo con MFA verificada para aprobar/rechazar; no confían en
+    la UI. Los intentos directos sobre campos sensibles y altas en
+    catálogo responden `409 APPROVAL_REQUIRED` sin mutar.
+-   **Doble control por identidad:** aprobador y ejecutor son usuarios
+    distintos (`user_id`); la autoejecución se rechaza con
+    `403 SELF_EXECUTION_FORBIDDEN`; sin un segundo usuario disponible la
+    solicitud permanece aprobada sin mutación. La base impone
+    `approver_user_id <> executor_user_id`.
+-   **Integridad de la aprobación:** hash SHA-256 canónico de tipo de
+    operación, objetivo, payload y estado previo. La ejecución ignora
+    payload nuevo enviado por el cliente, usa solo el payload persistido
+    aprobado y detecta alteraciones del payload (`409 APPROVAL_TAMPERED`)
+    o del objeto objetivo (`409 APPROVAL_OBJECT_CHANGED`). La aprobación
+    es de un solo uso y los estados `rejected`/`cancelled`/`executed` no
+    se reactivan ni reejecutan.
+-   **Atomicidad real en D1:** transición de estado, registro de decisión o
+    ejecución, mutación comercial y eventos de auditoría se ejecutan en un
+    único batch D1 con guarda condicional `approval_guard` (CHECK
+    `ok = 1`). Un fallo de auditoría (probado con trigger forzado), de
+    mutación o de unicidad revierte todo el batch. Ejecuciones o
+    aprobaciones concurrentes producen una sola operación exitosa.
+-   **Auditoría fail-closed y append-only:** eventos separados
+    `approval.request`, `approval.approve`, `approval.reject`,
+    `approval.cancel`, `approval.execute` y evento de catálogo asociado,
+    con `request_id`, identidad, fecha/hora y motivo; sin secretos.
+    `audit_logs` mantiene triggers que impiden UPDATE/DELETE; las tablas de
+    decisiones y ejecuciones son inmutables por trigger y las solicitudes
+    no se borran. Las consultas a `/api/audit` registran `audit.read` con
+    identidad y filtros.
+-   **Migración no destructiva `0008`:** tablas nuevas, índices, CHECKs y
+    triggers; sin modificar tablas existentes. Probada solo en D1 temporal
+    aislada (`--local --persist-to`), no aplicada a bases persistentes ni
+    remotas.
+
+### 11.2 Evidencia local (sin producción)
+
+-   Suite nueva `crm/tests/f12/double-control.test.mjs`: 22 pruebas
+    obligatorias 1–22 del encargo más 2 de preparación (24/24 PASS) en D1
+    temporal aislada, incluyendo HTTP real y verificación de ausencia de
+    mutaciones indebidas.
+-   Regresión RBAC/jerarquía/auditoría E2 (`crm/tests/e2/security-e2.test.mjs`):
+    78/78 PASS.
+-   Regresión de catálogo E3 adaptada al flujo de aprobación
+    (`crm/tests/e3/catalog-e3.test.mjs`): 28/28 PASS.
+-   Build y lint del frontend (`crm/web`): sin errores.
+
+### 11.3 Límites
+
+Solo entorno local con datos ficticios; no se tocaron D1/R2/Cloudflare
+productivos, dominios, secretos, cuentas ni proveedores, y no se desplegó.
+No se implementaron importación/exportación, `catalog.*`, RBAC
+configurable, suplencia ni doble control de inventario/usuarios/
+configuración. D-29 conserva pendiente la definición jurídica y de
+privacidad; la matriz F1.2-CATALOG-RBAC-04 sigue siendo propuesta no
+aprobada.
