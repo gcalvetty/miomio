@@ -19,7 +19,6 @@ const EMPTY_PRODUCT = {
   cost_bob: "",
   size_label: "",
   color: "",
-  stock_qty: "",
   min_stock: "",
 };
 
@@ -55,6 +54,7 @@ export default function Catalog({ can, notify }: ModuleProps) {
 
   const [showCreate, setShowCreate] = useState(false);
   const [createForm, setCreateForm] = useState(EMPTY_PRODUCT);
+  const [createReason, setCreateReason] = useState("");
   const [createError, setCreateError] = useState("");
   const [createSaving, setCreateSaving] = useState(false);
   const [createOk, setCreateOk] = useState("");
@@ -69,15 +69,20 @@ export default function Catalog({ can, notify }: ModuleProps) {
 
   const [editMode, setEditMode] = useState(false);
   const [editForm, setEditForm] = useState({ category_code: "", name: "", sku: "", description: "", price_bob: "", cost_bob: "", status: "active" });
+  const [editReason, setEditReason] = useState("");
   const [editError, setEditError] = useState("");
+  const [editOk, setEditOk] = useState("");
   const [editSaving, setEditSaving] = useState(false);
 
-  const [variantForm, setVariantForm] = useState({ size_label: "", color: "", stock_qty: "", min_stock: "" });
+  const [variantForm, setVariantForm] = useState({ size_label: "", color: "", min_stock: "" });
+  const [variantReason, setVariantReason] = useState("");
   const [variantError, setVariantError] = useState("");
+  const [variantOk, setVariantOk] = useState("");
   const [variantSaving, setVariantSaving] = useState(false);
 
   const [variantEditId, setVariantEditId] = useState<string | null>(null);
   const [variantEditForm, setVariantEditForm] = useState({ size_label: "", color: "", min_stock: "", active: true });
+  const [variantEditReason, setVariantEditReason] = useState("");
   const [variantEditError, setVariantEditError] = useState("");
   const [variantEditSaving, setVariantEditSaving] = useState(false);
 
@@ -197,9 +202,13 @@ export default function Catalog({ can, notify }: ModuleProps) {
 
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
-    setCreateSaving(true);
     setCreateError("");
     setCreateOk("");
+    if (!createReason.trim()) {
+      setCreateError("Indica el motivo de la solicitud de alta de producto.");
+      return;
+    }
+    setCreateSaving(true);
     try {
       const payload: Record<string, unknown> = {
         category_code: createForm.category_code,
@@ -209,25 +218,25 @@ export default function Catalog({ can, notify }: ModuleProps) {
       if (createForm.sku.trim()) payload.sku = createForm.sku;
       if (createForm.description.trim()) payload.description = createForm.description;
       if (createForm.cost_bob !== "") payload.cost_bob = Number(createForm.cost_bob);
-      if (createForm.size_label || createForm.color.trim() || createForm.stock_qty !== "" || createForm.min_stock !== "") {
+      if (createForm.size_label || createForm.color.trim() || createForm.min_stock !== "") {
         payload.variants = [
           {
             size_label: createForm.size_label || null,
             color: createForm.color,
-            stock_qty: Number(createForm.stock_qty || 0),
             min_stock: Number(createForm.min_stock || 0),
           },
         ];
       }
-      const res = await api<{ product: Product }>("/api/products", { method: "POST", body: payload });
-      setCreateOk(`Producto creado: ${res.product.name}.`);
+      await api("/api/approvals/requests", {
+        method: "POST",
+        body: { operation_type: "product.create", payload, reason: createReason.trim() },
+      });
+      setCreateOk("Solicitud de alta de producto enviada. Requiere aprobación del propietario y ejecución por otro usuario autorizado.");
       setCreateForm(EMPTY_PRODUCT);
+      setCreateReason("");
       setShowCreate(false);
-      notify("Producto creado.");
+      notify("Solicitud de aprobación creada.");
       reload();
-      setDetail(null);
-      reloadDetail();
-      setSelectedId(res.product.id);
     } catch (err) {
       setCreateError(errorMessage(err));
     } finally {
@@ -237,22 +246,57 @@ export default function Catalog({ can, notify }: ModuleProps) {
 
   async function handleEdit(e: FormEvent) {
     e.preventDefault();
-    if (!selectedId) return;
-    setEditSaving(true);
+    if (!selectedId || !detail) return;
     setEditError("");
+    setEditOk("");
+    const product = detail.product;
+
+    const ordinary: Record<string, unknown> = {};
+    const nextSku = editForm.sku.trim() ? editForm.sku : null;
+    const nextDescription = editForm.description.trim() ? editForm.description : null;
+    if (editForm.category_code !== (product.category_code ?? "")) ordinary.category_code = editForm.category_code;
+    if (editForm.name !== product.name) ordinary.name = editForm.name;
+    if (nextSku !== (product.sku ?? null)) ordinary.sku = nextSku;
+    if (nextDescription !== (product.description ?? null)) ordinary.description = nextDescription;
+
+    const sensitive: Record<string, unknown> = {};
+    const nextPrice = Number(editForm.price_bob || 0);
+    if (nextPrice !== Number(product.price_bob)) sensitive.price_bob = nextPrice;
+    const nextCost = editForm.cost_bob === "" ? null : Number(editForm.cost_bob);
+    if (nextCost !== (product.cost_bob ?? null)) sensitive.cost_bob = nextCost;
+    if (editForm.status !== product.status) sensitive.status = editForm.status;
+
+    const hasOrdinary = Object.keys(ordinary).length > 0;
+    const hasSensitive = Object.keys(sensitive).length > 0;
+    if (!hasOrdinary && !hasSensitive) {
+      setEditError("No hay cambios para guardar.");
+      return;
+    }
+    if (hasSensitive && !editReason.trim()) {
+      setEditError("Indica el motivo de la solicitud para cambios sensibles (precio, costo o estado).");
+      return;
+    }
+
+    setEditSaving(true);
     try {
-      const payload: Record<string, unknown> = {
-        category_code: editForm.category_code,
-        name: editForm.name,
-        sku: editForm.sku.trim() ? editForm.sku : null,
-        description: editForm.description.trim() ? editForm.description : null,
-        price_bob: Number(editForm.price_bob || 0),
-        cost_bob: editForm.cost_bob === "" ? null : Number(editForm.cost_bob),
-        status: editForm.status,
-      };
-      await api(`/api/products/${selectedId}`, { method: "PATCH", body: payload });
+      if (hasOrdinary) {
+        await api(`/api/products/${selectedId}`, { method: "PATCH", body: ordinary });
+      }
+      if (hasSensitive) {
+        await api("/api/approvals/requests", {
+          method: "POST",
+          body: { operation_type: "product.update", target_id: selectedId, payload: sensitive, reason: editReason.trim() },
+        });
+      }
       setEditMode(false);
-      notify("Producto actualizado.");
+      setEditReason("");
+      const msg = hasOrdinary && hasSensitive
+        ? "Cambios ordinarios guardados. Los cambios sensibles quedaron como solicitud pendiente de aprobación."
+        : hasSensitive
+          ? "Solicitud de aprobación creada para los cambios sensibles."
+          : "Producto actualizado.";
+      setEditOk(msg);
+      notify(msg);
       reloadDetail();
       reload();
     } catch (err) {
@@ -265,20 +309,31 @@ export default function Catalog({ can, notify }: ModuleProps) {
   async function handleAddVariant(e: FormEvent) {
     e.preventDefault();
     if (!selectedId || !detail) return;
-    setVariantSaving(true);
     setVariantError("");
+    setVariantOk("");
+    if (!variantReason.trim()) {
+      setVariantError("Indica el motivo de la solicitud de alta de variante.");
+      return;
+    }
+    setVariantSaving(true);
     try {
-      const payload: Record<string, unknown> = {
-        size_label: variantForm.size_label || null,
-        color: variantForm.color,
-        stock_qty: Number(variantForm.stock_qty || 0),
-        min_stock: Number(variantForm.min_stock || 0),
-      };
-      await api(`/api/products/${selectedId}/variants`, { method: "POST", body: payload });
-      setVariantForm({ size_label: "", color: "", stock_qty: "", min_stock: "" });
-      notify("Variante agregada.");
-      reloadDetail();
-      reload();
+      await api("/api/approvals/requests", {
+        method: "POST",
+        body: {
+          operation_type: "variant.create",
+          target_id: selectedId,
+          payload: {
+            size_label: variantForm.size_label || null,
+            color: variantForm.color,
+            min_stock: Number(variantForm.min_stock || 0),
+          },
+          reason: variantReason.trim(),
+        },
+      });
+      setVariantForm({ size_label: "", color: "", min_stock: "" });
+      setVariantReason("");
+      setVariantOk("Solicitud de alta de variante creada. Se aplicará tras la aprobación y ejecución por otro usuario autorizado.");
+      notify("Solicitud de alta de variante creada.");
     } catch (err) {
       setVariantError(errorMessage(err));
     } finally {
@@ -288,20 +343,57 @@ export default function Catalog({ can, notify }: ModuleProps) {
 
   async function handleEditVariant(e: FormEvent, variantId: string) {
     e.preventDefault();
-    setVariantEditSaving(true);
+    if (!detail) return;
     setVariantEditError("");
+    setVariantOk("");
+    const variant = detail.product.variants.find((v) => v.id === variantId);
+    if (!variant) {
+      setVariantEditError("Variante no encontrada.");
+      return;
+    }
+
+    const ordinary: Record<string, unknown> = {};
+    const nextSize = variantEditForm.size_label || null;
+    if (nextSize !== (variant.size_label ?? null)) ordinary.size_label = nextSize;
+    if (variantEditForm.color !== (variant.color ?? "")) ordinary.color = variantEditForm.color;
+
+    const sensitive: Record<string, unknown> = {};
+    const nextMin = Number(variantEditForm.min_stock || 0);
+    if (nextMin !== Number(variant.min_stock)) sensitive.min_stock = nextMin;
+    const nextActive = variantEditForm.active ? 1 : 0;
+    if (nextActive !== Number(variant.active)) sensitive.active = nextActive;
+
+    const hasOrdinary = Object.keys(ordinary).length > 0;
+    const hasSensitive = Object.keys(sensitive).length > 0;
+    if (!hasOrdinary && !hasSensitive) {
+      setVariantEditError("No hay cambios para guardar.");
+      return;
+    }
+    if (hasSensitive && !variantEditReason.trim()) {
+      setVariantEditError("Indica el motivo de la solicitud para cambios sensibles (stock mínimo o estado de la variante).");
+      return;
+    }
+
+    setVariantEditSaving(true);
     try {
-      await api(`/api/variants/${variantId}`, {
-        method: "PATCH",
-        body: {
-          size_label: variantEditForm.size_label || null,
-          color: variantEditForm.color,
-          min_stock: Number(variantEditForm.min_stock || 0),
-          active: variantEditForm.active,
-        },
-      });
+      if (hasOrdinary) {
+        await api(`/api/variants/${variantId}`, { method: "PATCH", body: ordinary });
+      }
+      if (hasSensitive) {
+        await api("/api/approvals/requests", {
+          method: "POST",
+          body: { operation_type: "variant.update", target_id: variantId, payload: sensitive, reason: variantEditReason.trim() },
+        });
+      }
       setVariantEditId(null);
-      notify("Variante actualizada.");
+      setVariantEditReason("");
+      const msg = hasOrdinary && hasSensitive
+        ? "Cambios ordinarios guardados. Los cambios sensibles quedaron como solicitud pendiente de aprobación."
+        : hasSensitive
+          ? "Solicitud de aprobación creada para los cambios sensibles de la variante."
+          : "Variante actualizada.";
+      setVariantOk(msg);
+      notify(msg);
       reloadDetail();
       reload();
     } catch (err) {
@@ -319,7 +411,9 @@ export default function Catalog({ can, notify }: ModuleProps) {
       min_stock: String(v.min_stock),
       active: Boolean(v.active),
     });
+    setVariantEditReason("");
     setVariantEditError("");
+    setVariantOk("");
     setStockVariantId(null);
   }
 
@@ -403,16 +497,17 @@ export default function Catalog({ can, notify }: ModuleProps) {
           lead={product ? `${product.category_name ?? "—"} · ${formatMoney(product.price_bob)}${product.cost_bob !== null ? ` · Costo ${formatMoney(product.cost_bob)}` : ""}` : undefined}
           actions={
             <>
-              <button type="button" className="btn btn--ghost" onClick={() => { setSelectedId(null); setDetail(null); setEditMode(false); setStockVariantId(null); setVariantEditId(null); setImageError(""); }}>
+              <button type="button" className="btn btn--ghost" onClick={() => { setSelectedId(null); setDetail(null); setEditMode(false); setStockVariantId(null); setVariantEditId(null); setImageError(""); setEditReason(""); setEditOk(""); setVariantReason(""); setVariantOk(""); setVariantEditReason(""); }}>
                 <Icon name="back" size={16} /> Volver al catálogo
               </button>
               {canProductsWrite && product && !editMode && (
-                <button type="button" className="btn btn--primary" onClick={() => setEditMode(true)}>Editar producto</button>
+                <button type="button" className="btn btn--primary" onClick={() => { setEditMode(true); setEditError(""); setEditReason(""); setEditOk(""); }}>Editar producto</button>
               )}
             </>
           }
         />
         <ErrorBanner message={detailError} />
+        <FormSuccess message={editOk} />
         {detailLoading && !detail && <Spinner />}
         {detail && product && (
           <>
@@ -450,10 +545,15 @@ export default function Catalog({ can, notify }: ModuleProps) {
                         </label>
                       </div>
                       <label className="field"><span className="field__label">Descripción</span><textarea className="textarea" value={editForm.description} onChange={(e) => setEditForm({ ...editForm, description: e.target.value })} /></label>
+                      <p className="field__hint">Los cambios ordinarios (categoría, nombre, SKU, descripción) se guardan directamente. Los cambios de precio, costo o estado se envían como solicitud de aprobación previa.</p>
+                      <label className="field">
+                        <span className="field__label">Motivo de la solicitud (obligatorio si cambia precio, costo o estado)</span>
+                        <input className="input" value={editReason} onChange={(e) => setEditReason(e.target.value)} placeholder="Ej: ajuste de precio autorizado por política comercial" />
+                      </label>
                       <FormError message={editError} />
                       <div className="form-actions">
                         <button type="submit" className="btn btn--primary" disabled={editSaving}>{editSaving ? "Guardando..." : "Guardar cambios"}</button>
-                        <button type="button" className="btn btn--ghost" onClick={() => { setEditMode(false); setEditError(""); }}>Cancelar</button>
+                        <button type="button" className="btn btn--ghost" onClick={() => { setEditMode(false); setEditError(""); setEditReason(""); }}>Cancelar</button>
                       </div>
                     </form>
                   )}
@@ -491,7 +591,8 @@ export default function Catalog({ can, notify }: ModuleProps) {
             </div>
 
             <div className="stack">
-                <Panel title="Variantes y stock" eyebrow="Inventario" subtitle="Stock en unidades enteras; el stock se descuenta al crear una orden.">
+                <Panel title="Variantes y stock" eyebrow="Inventario" subtitle="Stock en unidades enteras; el stock se descuenta al crear una orden. Las altas de variantes y los cambios de stock mínimo o estado requieren aprobación previa; el stock se ajusta con movimientos de inventario.">
+                  <FormSuccess message={variantOk} />
                   {product.variants.length === 0 ? (
                     <EmptyState title="Sin variantes" text="Agrega al menos una variante para poder vender este producto." />
                   ) : (
@@ -532,7 +633,7 @@ export default function Catalog({ can, notify }: ModuleProps) {
                   {variantEditId && canProductsWrite && (
                     <form className="form form--boxed" onSubmit={(e) => handleEditVariant(e, variantEditId)}>
                       <p className="form__title">Editar variante</p>
-                      <p className="form__subtitle">El stock disponible no se edita aquí; se gestiona con movimientos de inventario.</p>
+                      <p className="form__subtitle">Talla y color se guardan directamente. El stock mínimo y el estado de la variante se envían como solicitud de aprobación. El stock disponible no se edita aquí; se gestiona con movimientos de inventario.</p>
                       <div className="form-grid form-grid--4">
                         <label className="field">
                           <span className="field__label">Talla</span>
@@ -551,10 +652,14 @@ export default function Catalog({ can, notify }: ModuleProps) {
                           <span>Variante activa</span>
                         </label>
                       </div>
+                      <label className="field">
+                        <span className="field__label">Motivo de la solicitud (obligatorio si cambia stock mínimo o estado)</span>
+                        <input className="input" value={variantEditReason} onChange={(e) => setVariantEditReason(e.target.value)} />
+                      </label>
                       <FormError message={variantEditError} />
                       <div className="form-actions">
                         <button type="submit" className="btn btn--primary" disabled={variantEditSaving}>{variantEditSaving ? "Guardando..." : "Guardar variante"}</button>
-                        <button type="button" className="btn btn--ghost" onClick={() => { setVariantEditId(null); setVariantEditError(""); }}>Cancelar</button>
+                        <button type="button" className="btn btn--ghost" onClick={() => { setVariantEditId(null); setVariantEditError(""); setVariantEditReason(""); }}>Cancelar</button>
                       </div>
                     </form>
                   )}
@@ -590,8 +695,9 @@ export default function Catalog({ can, notify }: ModuleProps) {
 
                   {canProductsWrite && (
                     <form className="form form--boxed" onSubmit={handleAddVariant}>
-                      <p className="form__title">Agregar variante</p>
-                      <div className="form-grid form-grid--4">
+                      <p className="form__title">Solicitar alta de variante</p>
+                      <p className="form__subtitle">El alta requiere aprobación previa del propietario y ejecución por otro usuario autorizado. El stock inicial se registra después con un movimiento de inventario.</p>
+                      <div className="form-grid form-grid--3">
                         <label className="field">
                           <span className="field__label">Talla</span>
                           {product.category_code === "peluches" ? (
@@ -603,12 +709,15 @@ export default function Catalog({ can, notify }: ModuleProps) {
                           )}
                         </label>
                         <label className="field"><span className="field__label">Color</span><input className="input" value={variantForm.color} onChange={(e) => setVariantForm({ ...variantForm, color: e.target.value })} /></label>
-                        <label className="field"><span className="field__label">Stock inicial</span><input className="input" type="number" min={0} step={1} value={variantForm.stock_qty} onChange={(e) => setVariantForm({ ...variantForm, stock_qty: e.target.value })} /></label>
                         <label className="field"><span className="field__label">Stock mínimo</span><input className="input" type="number" min={0} step={1} value={variantForm.min_stock} onChange={(e) => setVariantForm({ ...variantForm, min_stock: e.target.value })} /></label>
                       </div>
+                      <label className="field">
+                        <span className="field__label">Motivo de la solicitud *</span>
+                        <input className="input" value={variantReason} onChange={(e) => setVariantReason(e.target.value)} required />
+                      </label>
                       <FormError message={variantError} />
                       <div className="form-actions">
-                        <button type="submit" className="btn btn--ghost" disabled={variantSaving}>{variantSaving ? "Agregando..." : "Agregar variante"}</button>
+                        <button type="submit" className="btn btn--ghost" disabled={variantSaving}>{variantSaving ? "Enviando..." : "Solicitar alta de variante"}</button>
                       </div>
                     </form>
                   )}
@@ -656,7 +765,7 @@ export default function Catalog({ can, notify }: ModuleProps) {
         lead="Categorías ropa seleccionada, ropa nueva y peluches. Tallas permitidas por categoría; stock y mínimos por variante."
         actions={canProductsWrite && (
           <button type="button" className="btn btn--primary" onClick={() => { setShowCreate((v) => !v); setCreateError(""); setCreateOk(""); }}>
-            <Icon name="plus" size={16} /> {showCreate ? "Cerrar formulario" : "Nuevo producto"}
+            <Icon name="plus" size={16} /> {showCreate ? "Cerrar formulario" : "Solicitar nuevo producto"}
           </button>
         )}
       />
@@ -664,7 +773,8 @@ export default function Catalog({ can, notify }: ModuleProps) {
       <FormSuccess message={createOk} />
 
       {showCreate && canProductsWrite && (
-        <Panel title="Registrar producto" eyebrow="Alta" className="panel--form">
+        <Panel title="Solicitar alta de producto" eyebrow="Aprobación previa" className="panel--form">
+          <p className="field__hint">Toda alta de producto requiere aprobación previa del propietario y ejecución por un usuario autorizado distinto. El stock inicial no forma parte de la solicitud: se registra después con un movimiento de inventario (inventory.write).</p>
           <form className="form" onSubmit={handleCreate}>
             <div className="form-grid form-grid--3">
               <label className="field">
@@ -680,7 +790,7 @@ export default function Catalog({ can, notify }: ModuleProps) {
               <label className="field"><span className="field__label">Descripción</span><input className="input" value={createForm.description} onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })} /></label>
             </div>
             <p className="form__subtitle">Primera variante (opcional, puedes agregar más después)</p>
-            <div className="form-grid form-grid--4">
+            <div className="form-grid form-grid--3">
               <label className="field">
                 <span className="field__label">Talla</span>
                 {createForm.category_code === "peluches" ? (
@@ -692,13 +802,16 @@ export default function Catalog({ can, notify }: ModuleProps) {
                 )}
               </label>
               <label className="field"><span className="field__label">Color</span><input className="input" value={createForm.color} onChange={(e) => setCreateForm({ ...createForm, color: e.target.value })} /></label>
-              <label className="field"><span className="field__label">Stock inicial</span><input className="input" type="number" min={0} step={1} value={createForm.stock_qty} onChange={(e) => setCreateForm({ ...createForm, stock_qty: e.target.value })} /></label>
               <label className="field"><span className="field__label">Stock mínimo</span><input className="input" type="number" min={0} step={1} value={createForm.min_stock} onChange={(e) => setCreateForm({ ...createForm, min_stock: e.target.value })} /></label>
             </div>
+            <label className="field">
+              <span className="field__label">Motivo de la solicitud *</span>
+              <input className="input" value={createReason} onChange={(e) => setCreateReason(e.target.value)} required />
+            </label>
             <FormError message={createError} />
             <div className="form-actions">
-              <button type="submit" className="btn btn--primary" disabled={createSaving}>{createSaving ? "Guardando..." : "Guardar producto"}</button>
-              <button type="button" className="btn btn--ghost" onClick={() => { setShowCreate(false); setCreateForm(EMPTY_PRODUCT); setCreateError(""); }}>Cancelar</button>
+              <button type="submit" className="btn btn--primary" disabled={createSaving}>{createSaving ? "Enviando..." : "Enviar solicitud de alta"}</button>
+              <button type="button" className="btn btn--ghost" onClick={() => { setShowCreate(false); setCreateForm(EMPTY_PRODUCT); setCreateReason(""); setCreateError(""); }}>Cancelar</button>
             </div>
           </form>
         </Panel>

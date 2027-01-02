@@ -122,6 +122,44 @@ export type Product = {
   images: ProductImage[];
 };
 
+export type ApprovalRequest = {
+  id: string;
+  operation_type: "product.create" | "product.update" | "variant.create" | "variant.update" | string;
+  target_type: string;
+  target_id: string | null;
+  status: "pending" | "approved" | "rejected" | "cancelled" | "executed" | string;
+  reason: string;
+  payload: Record<string, unknown>;
+  payload_hash: string;
+  before: Record<string, unknown> | null;
+  before_hash: string | null;
+  requested_by_user_id: string;
+  requested_by_name: string | null;
+  requested_at: string;
+  updated_at?: string;
+  cancelled_by_user_id?: string | null;
+  cancelled_at?: string | null;
+  cancel_reason?: string | null;
+  decision: {
+    id: string;
+    decision: string;
+    actor_user_id: string;
+    actor_name: string | null;
+    decided_at: string;
+    reason: string;
+  } | null;
+  execution: {
+    id: string;
+    approver_user_id: string;
+    executed_by_user_id: string;
+    executed_by_name: string | null;
+    executed_at: string;
+    result: string;
+    result_entity_type: string;
+    result_entity_id: string;
+  } | null;
+};
+
 export type InventoryMovement = {
   id: string;
   variant_id: string;
