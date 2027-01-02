@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { requireAnyPerm, requireAuth, requirePerm } from "./auth";
-import { ApiError, AppEnv, audit, nowIso, readJsonBody, safeJson } from "./util";
+import { ApiError, AppEnv, audit, auditStrict, nowIso, readJsonBody, safeJson } from "./util";
 import { processExpirations } from "./sales";
 import { getOpenCashSession } from "./util";
 
@@ -65,6 +65,10 @@ auditRoutes.get("/", requirePerm("audit.read"), async (c) => {
   )
     .bind(...params)
     .all();
+  // Trazabilidad de consultas al registro de auditoria (fail-closed, sin secretos).
+  await auditStrict(c.env.DB, c.get("user").id, "audit.read", "audit_logs", c.get("user").id, {
+    metadata: { limit, entity_type: entityType || null },
+  });
   return c.json({ logs: rows.results ?? [] });
 });
 

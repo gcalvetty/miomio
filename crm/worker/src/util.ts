@@ -22,6 +22,7 @@ export type AppVariables = {
   };
   permissions: Set<string>;
   session_id: string;
+  session_mfa_verified: boolean;
   portal_customer?: {
     id: string;
     ci: string;
@@ -180,6 +181,65 @@ export async function audit(
     // Audit must not crash primary operation, but log to console for visibility
     console.error("audit_failed", action, entityType, entityId, err);
   }
+}
+
+// Inserta auditoria como sentencia preparada (para incluirla en un batch D1
+// transaccional). Si se pasa `guard`, la fila solo se inserta cuando la
+// subconsulta EXISTS asociada se cumple. No modifica el comportamiento
+// best-effort de audit() para el resto de modulos.
+export function prepareAuditInsert(
+  db: D1Database,
+  actorUserId: string | null,
+  action: string,
+  entityType: string,
+  entityId: string,
+  opts?: {
+    before?: unknown;
+    after?: unknown;
+    metadata?: unknown;
+    requestId?: string | null;
+    id?: string;
+    guard?: { whereExistsSql: string; params: any[] };
+  },
+): D1PreparedStatement {
+  const values = [
+    opts?.id ?? newId("aud"),
+    actorUserId,
+    action,
+    entityType,
+    entityId,
+    opts?.requestId ?? null,
+    safeJson(sanitizeForAudit(opts?.before)),
+    safeJson(sanitizeForAudit(opts?.after)),
+    safeJson(sanitizeForAudit(opts?.metadata)),
+  ];
+  if (opts?.guard) {
+    return db
+      .prepare(
+        `INSERT INTO audit_logs (id, actor_user_id, action, entity_type, entity_id, request_id, before_json, after_json, metadata_json)
+         SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?
+         WHERE EXISTS (${opts.guard.whereExistsSql})`,
+      )
+      .bind(...values, ...opts.guard.params);
+  }
+  return db
+    .prepare(
+      `INSERT INTO audit_logs (id, actor_user_id, action, entity_type, entity_id, request_id, before_json, after_json, metadata_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(...values);
+}
+
+// Auditoria fail-closed: propaga el error si no se puede persistir el evento.
+export async function auditStrict(
+  db: D1Database,
+  actorUserId: string | null,
+  action: string,
+  entityType: string,
+  entityId: string,
+  opts?: { before?: unknown; after?: unknown; metadata?: unknown; requestId?: string | null },
+): Promise<void> {
+  await prepareAuditInsert(db, actorUserId, action, entityType, entityId, opts).run();
 }
 
 export async function notify(

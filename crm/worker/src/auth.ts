@@ -372,6 +372,7 @@ export async function requireAuth(c: Context<AppEnv>, next: Next) {
   });
   c.set("permissions", permissions);
   c.set("session_id", row.session_id);
+  c.set("session_mfa_verified", Number(row.mfa_verified ?? 0) === 1);
   const path = new URL(c.req.url).pathname;
   if (privileged && !mfaEnabled && !RESTRICTED_AUTH_PATHS.has(path)) {
     throw new ApiError(403, "Debe configurar autenticacion multifactor antes de continuar", "MFA_ENROLLMENT_REQUIRED");
